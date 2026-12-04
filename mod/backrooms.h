@@ -1,7 +1,5 @@
 // =============================================================================================
-//  backrooms.h - the Backrooms (2026-11-19): the engine side of backrooms_model.h.
-//  NOT COMPILED INTO lcudrive YET - written against the names in Drive\ as of 2026-11-19 03:00
-//  (see INTEGRATION.md for the lines that include and call it, and for every address' tag).
+//  backrooms.h - the Backrooms: the engine side of backrooms_model.h.
 //
 //  What it does each world update (PMThunk -> RunBackrooms -> br::Tick):
 //    * reads both players (position, on foot?, standing?, the engine's ground probe, their camera)
@@ -161,7 +159,7 @@ static bool Teleport(uint8_t* ch, const brm::Action& a)
 //     0.6 s; the frames it corrected and the time it took are logged.  The black (blink bits) runs from the move
 //     until the camera has caught up, at most blink_ms.
 static const uintptr_t FN_CAMRESET = 0x7D5880, FN_GETCAM = 0x66B0F0, FN_GETCAM2 = 0x669A20;
-static const uintptr_t CAMOBJ_FLAGS = 0x2F2, RCAM_POS = 0x30;   // RCAM_POS: the render copy's position (gfx.h CAM_POS) [P Notes 57]
+static const uintptr_t CAMOBJ_FLAGS = 0x2F2, RCAM_POS = 0x30;   // RCAM_POS: the render copy's position (gfx.h CAM_POS) [P]
 static const uint8_t CAMOBJ_SNAP = 0x10;
 static const uint8_t kSigReset[16] = { 0x80, 0x8B, 0xF2, 0x02, 0x00, 0x00, 0x10, 0x66, 0xC7, 0x83, 0x44, 0x02, 0x00, 0x00, 0xFF, 0xFF };   // at +0x47
 static const uint8_t kSigGetCam[8] = { 0x48, 0x8B, 0x81, 0xE0, 0x07, 0x00, 0x00, 0xC3 };
@@ -552,8 +550,8 @@ static bool EasyHeld(int k, const Config& cfg)
     }
     return down;
 }
-// ---- [br4] the reward: studs into the bank - the pointer and the plain write wanted.h's TakeStuds uses (in game since
-// 2026-10-25, logged as a bank before -> after line); here the same cell gets MORE.  Nothing else of the save is touched.
+// ---- [br4] the reward: studs into the bank - the pointer and the plain write wanted.h's TakeStuds uses (logged as a
+// bank before -> after line); here the same cell gets MORE.  Nothing else of the save is touched.
 static void GiveStuds(int who, int n)
 {
     if (n <= 0) { Log(">>> backrooms: the vault is reached (vault_studs = 0: no studs)\n"); return; }

@@ -1,5 +1,5 @@
 // =============================================================================================
-//  roofs.h - [rooftops1] the rooftop venues on the stock city towers (Notes 108; data
+//  roofs.h - [rooftops1] the rooftop venues on the stock city towers (data
 //  roofs_table.h = World\rooftops\venues.py; logic roofs_model.h).
 //    BANNER  the venue's name through the game's own area-name text: sd::Queue (subdist.h) - a
 //            roof is named only up there (box + height band), the street below keeps its name.
@@ -10,7 +10,7 @@
 //            areas (the venue's collision cell is bound within one square), so nothing waits to
 //            load. Not during a story mission, a cutscene, the Backrooms or while lcudrive is off.
 //    DANCE   Club Apex: while a player is nearby the lit floor the game's own "DanceDance" crowd hook
-//            (lf::Dance, Notes 46) is sent round the floor every 25 s - RunLife asks TakeDance().
+//            (lf::Dance) is sent round the floor every 25 s - RunLife asks TakeDance().
 //  Game thread only (RunSubdist / RunLife). One SEH latch: a fault = off for the session.
 //  [rooftops] enable / banner / lifts / dance / dwell_ms.
 // =============================================================================================

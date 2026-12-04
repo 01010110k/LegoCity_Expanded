@@ -1,10 +1,10 @@
 // =============================================================================================
-//  inicache.h - [stream3 2026-11-30] lcudrive.ini read from memory, not re-parsed on every call (Notes 95 section 7).
+//  inicache.h - [stream3] lcudrive.ini read from memory, not re-parsed on every call.
 //
 //  Windows' GetPrivateProfileString / Int open and parse the WHOLE file on every call, under one process-wide lock
 //  (BaseDllReadWriteIniFile). lcudrive.ini is ~1,500 lines; the modules re-read settings while playing (view distance
-//  every 2 s, config reloads on the hotkey thread ...). On 11-30 a fast flight showed GetPrivateProfileStringA in 20 %
-//  of the hitch samples and one 23.6 ms ring-pass hook (its 2-second ini read), and a reader on one thread waits for a
+//  every 2 s, config reloads on the hotkey thread ...). In a fast flight GetPrivateProfileStringA was in 20 %
+//  of the hitch samples, one ring-pass hook took 23.6 ms (its 2-second ini read), and a reader on one thread waits for a
 //  whole config parse on another (the lock).
 //
 //  Here a file is parsed once into a table and served from memory; it is parsed again only when its write time or size

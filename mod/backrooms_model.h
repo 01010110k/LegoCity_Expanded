@@ -64,14 +64,14 @@ struct Params {
     // fresh_family times its share; yellow modules the same, milder (l0_seen_*); a special rolled where no connector of
     // the right type leads to it stays owed to the next door.
     float seen_weight = 0.04f, seen_age = 80, fresh_family = 3.0f, l0_seen_weight = 0.35f, l0_seen_age = 12;
-    // [fix1 2026-11-19] the arrival: held still just above the arrival floor (the table's height, not the engine's
+    // [fix1] the arrival: held still just above the arrival floor (the table's height, not the engine's
     // probe), then let go; landed = the engine's "on ground" at that height, or the height alone held for 0.5 s;
     // fell through (floor not streamed in yet) = caught fall_catch below it and held again; all of it behind black.
     float fall_hover = 0.5f, fall_hold = 1.2f, fall_retry_hold = 1.0f, fall_catch = 2.0f, fall_timeout = 45, land_dark = 0.5f;
-    // [br4 2026-11-24] the goal (gold bricks), where a visit starts, vast rooms, the reminders, the easy way out
+    // [br4] the goal (gold bricks), where a visit starts, vast rooms, the reminders, the easy way out
     float goal_count = 5, goal_reach = 0.95f, goal_near = 9.0f;
     float goal_every = 3, goal_boost = 3.0f;
-    // [br5 2026-11-25] getting out is harder: EXIT signs are a TRAIL - trail_min..trail_max real EXIT doors in a row (rolled
+    // [br5] getting out is harder: EXIT signs are a TRAIL - trail_min..trail_max real EXIT doors in a row (rolled
     // per visit), the last one opens on the exit room; any other door, or a fake sign, starts over.  After mercy_min
     // minutes the trail is mercy_trail doors.  The brick row shows goal_show seconds after a pickup, a text line msg_show;
     // no "how to leave" before remind_first / stuck_from seconds.
@@ -909,9 +909,9 @@ inline void Step(const Data& d, State& s, const Input& in, uint64_t entropy) {
         pl.sinceTp += dt; if (pl.glitch > 0) { pl.glitch -= dt; if (pl.glitch < 0) pl.glitch = 0; }
         if (pl.darkT > 0) { pl.darkT -= dt; if (pl.darkT < 0) pl.darkT = 0; }
         const V3 p = pi.pos;
-        // [vcrfix 11-24] the GAME took this player away (the pause menu's Return to Police Station, a respawn, a new
+        // [vcrfix] the GAME took this player away (the pause menu's Return to Police Station, a respawn, a new
         // world) while the model still had him inside or falling: well clear of the block for 1 s -> he is out. No
-        // teleport back (the old 'lost' rescue did that), the camcorder fades, the kill height comes back below.
+        // teleport back (the camcorder fades, the kill height comes back below.
         if ((pl.st == PS_IN || pl.st == PS_FALL) && pl.sinceTp > 1.0f && FarFromZone(d, p)) {
             pl.awayT += dt;
             if (pl.awayT >= 1.0f) { Push(s, A_LOG, k, p, 0, 0, 19); pl = PlayerSt(); pl.last = p; pl.hadLast = true; continue; }
@@ -924,8 +924,8 @@ inline void Step(const Data& d, State& s, const Input& in, uint64_t entropy) {
                 if (p.x >= d.ex0 && p.x <= d.ex1 && p.z >= d.ez0 && p.z <= d.ez1 && p.y < d.eyTop && p.y > d.eyBot) go = true;
             }
             if (go && pi.onFoot) {
-                // [fix1] straight to the hold point over the arrival floor, behind black (the old fall loop up the
-                // 36 u shaft waited for the engine's ground probe to report -56: it never can - Notes 54 fix1)
+                // [fix1] straight to the hold point over the arrival floor, behind black (waiting for the engine's
+                // ground probe to report -56 at the bottom of the 36 u shaft does not work: it never reports it)
                 BeginVisit(d, s, k, entropy + (uint64_t)k * 7919u);
                 Push(s, A_TERLOW, k, {}, P.terlow);
                 HoldAgain(d, s, k, P.fall_hold);
@@ -1161,7 +1161,7 @@ inline bool PlayerInside(const State& s, int k) { return s.pl[k].st == PS_IN || 
 // [fix1] that player's view is black: the whole arrival (held + let go) and land_dark seconds after landing
 inline bool Dark(const State& s, int k) { return s.pl[k].st == PS_FALL || s.pl[k].darkT > 0; }
 
-// the shader floats (IniParams 8.xyzw + 9.x, see INTEGRATION.md):
+// the shader floats (IniParams 8.xyzw + 9.x):
 //   zone[0], zone[1]  each player's fade 0..1 (0 everywhere = every effect is bit-identical off)
 //   flags             glitch (6 bits) | handicam << 6 | pillarbox << 7 | mercy << 8 | blink P1 << 9 | blink P2 << 10 | intensity (2 bits) << 11
 //   secs              seconds in the maze (the longest of the players inside)

@@ -1,5 +1,5 @@
 // =============================================================================================
-//  carbuilder_model.h - [carbuilder1] the in-game car builder's decisions, pure (Notes 92; harness
+//  carbuilder_model.h - [carbuilder1] the in-game car builder's decisions, pure (harness
 //  test\carbuilder_harness.cpp). No engine call here: carbuilder.h does those.
 //
 //  A DESIGN is one option per slot (Front, Cab, Rear, Roof, Sides: carbuilder_table.h, generated from
@@ -252,7 +252,7 @@ struct Config
 {
     bool  enable = true;
     char  file[64] = "lcubuilds.txt";
-    float workshop[3] = { -167.25f, 3.35f, -245.25f };   // the builder car's stand: the DIY row's 2nd place (Notes 71 section 9)
+    float workshop[3] = { -167.25f, 3.35f, -245.25f };   // the builder car's stand: the DIY row's 2nd place
     float radius = 6.0f;          // edit only within this of the workshop (u); 0 = anywhere
     float still = 0.6f;           // u/s: stopped enough to edit
     float seconds = 2.5f;         // the readout's time on screen after a press

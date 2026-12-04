@@ -2,7 +2,7 @@
 //  heli_model.h - a physical helicopter for the player's Hover-class vehicle. Pure model: plain
 //  floats in, new body velocities out. No engine pointers, so test\heli_harness.cpp runs it as is.
 //
-//  What the engine does (Notes\28-heli-flight.md): the helicopter is a normal dynamic rigid body
+//  What the engine does: the helicopter is a normal dynamic rigid body
 //  that ApiVehicleHover::Update (0x1404AEA60) flies by OVERWRITING velocities every frame - the
 //  height servo sets vy, a forward-speed servo sets the velocity along the heading, the
 //  orientation drive writes the angular velocity (that is why it can never tip), and gravity is
@@ -143,8 +143,8 @@ inline void Update(const Params& p, State& s, const Input& in, Output& out)
         // Skids down, nothing asked of the rotor: the collision solver owns the body - it can
         // slide, and a slope or a bad landing can tip it. What the solver does NOT do well is rest:
         // its push-out lifts the body ~1-3 cm off the contact, gravity drops it back, and it lands
-        // again at ~0.3 u/s - 10-15 times a second, every one of them a collision (the "micro-
-        // collisions" sitting on a pad, 2026-10-23 flight). So while it sits upright, the fall is
+        // again at ~0.3 u/s - 10-15 times a second, every one of them a collision (a stream of
+        // small collisions while it sits on a pad). So while it sits upright, the fall is
         // replaced by a creep proportional to the gap: it closes the 1-3 cm in a few frames and
         // meets the ground at a few cm/s, which the contact simply holds. Tipped or on a steep
         // slope (up < 0.9), real gravity, so it can still fall over.
@@ -163,7 +163,7 @@ inline void Update(const Params& p, State& s, const Input& in, Output& out)
     if (std::fabs(cFwd) < 0.05f) pitchT = -Clamp(vf / 8.0f, -1.0f, 1.0f) * tMax * p.brakeAssist;
     float rollT = -Clamp(vr / 6.0f, -1.0f, 1.0f) * tMax * p.brakeAssist;    // + = roll right
     // + about world up = left. The turn axis is +1 for LEFT, the same convention as the car's
-    // steering field (model.h publishes + = left); the 22:00 flight had it negated: left turned right.
+    // steering field (model.h publishes + = left); negated, a left input turns right.
     const float yawRate = cTurn * p.yawRateDeg * 0.0174533f;
     // coordinated turn: the bank that makes the lift curve the path at this speed and yaw rate
     rollT += -std::atan(Clamp(vf * yawRate / g, -1.5f, 1.5f)) * Clamp(p.turnBank, 0.0f, 1.0f);
@@ -239,8 +239,8 @@ struct WreckParams
     float tiltMaxDeg   = 28.0f;   // how far the rotor disc leans as it loses control
     float tiltRateDeg  = 18.0f;   // deg/s
     float wanderK      = 0.25f;   // the lean direction turns at this share of the spin rate
-    float thrustDecayS = 1.0f;    // s, the rotor's lift falls from hover with this time constant (was 1.6: a
-                                  // 29 u fall only hit at 9.6 u/s, 2026-11-13)
+    float thrustDecayS = 1.0f;    // s, the rotor's lift falls from hover with this time constant (with 1.6 a
+                                  // 29 u fall hit at only 9.6 u/s)
     float impactDv     = 3.0f;    // u/s velocity jump in one frame that means it hit something
     float groundHag    = 0.5f;    // or the ground is this close below
 };

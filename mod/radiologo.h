@@ -1,5 +1,5 @@
 // ============================================================================
-//  radiologo.h - the radio station logo overlay, the game side (radiologo1, 2026-11-19, Notes 35).
+//  radiologo.h - the radio station logo overlay, the game side (radiologo1).
 //
 //  The radio thread (radio.h) bumps rd::g_logoSeq with the station's atlas tile when the station changes or the
 //  radio comes on as you get in. Once per world update (PMThunk, after gfx2::Publish) this turns that into
@@ -8,7 +8,7 @@
 //    - when the block changes (or once a second, so an F10 reload of the ini is repaired), and
 //    - after 17.w reads back the sentinel radiologo_fx.ini sets: without that file the array is not grown to 18
 //      float4s and nothing is written (no heap overrun).
-//  Hidden for a cutscene and in the Backrooms (rd::g_hold covers both: the show is dropped) and while the game
+//  Hidden for a cutscene and in the Backrooms (rd::g_hold covers both: the overlay is dropped) and while the game
 //  is paused (only hidden; the timeline runs on). No game memory is written; the game's shaders are untouched.
 //
 //  The tiles: <game>\Mods\RadioLogo\logos.txt (index<TAB>station id), read once at startup before rd::Start().

@@ -1,4 +1,4 @@
-// lcurel.h - shared code for the release tools (lcutool.exe, Setup.exe).  Notes\70-release.md.
+// lcurel.h - shared code for the release tools (lcutool.exe, Setup.exe).
 //
 //   Hash        SHA-256 / MD5 through Windows CNG (bcrypt) - no crypto of our own
 //   Codec       LZMS through the Windows Compression API (cabinet.dll, Windows 8+) - no zlib needed

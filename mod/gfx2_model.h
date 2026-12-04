@@ -1,5 +1,5 @@
 // =============================================================================================
-//  gfx2_model.h - the second graphics pass, pure decisions (2026-11-19, Notes\57 section 9+).
+//  gfx2_model.h - the second graphics pass, pure decisions.
 //  Same contract as gfx_model.h: plain numbers in, numbers out; test\gfx2_harness.cpp runs it
 //  as is. gfx2.h is the engine side.
 //

@@ -1,5 +1,5 @@
 // =============================================================================================
-//  pausemenu.h - "Mod Options" in the game's own pause menu (v1, 2026-11-13).
+//  pausemenu.h - "Mod Options" in the game's own pause menu.
 //
 //  The pause menu is TT's legacy immediate-mode MENU system, built in C++ (menu id 2: draw 0x14080B090,
 //  update 0x14080AB60). It has its own extension point, unused in this game: three LegoCityGame
@@ -33,7 +33,7 @@
 #include "menu_logic.h"
 
 #ifndef LCUD_MENU_FAULT_TEST
-#define LCUD_MENU_FAULT_TEST 0       // 1 = the T14 drill build: [menu] fault_test = 1 throws once in a section draw
+#define LCUD_MENU_FAULT_TEST 0       // 1 = test build: [menu] fault_test = 1 throws once in a section draw
 #endif
 
 namespace pmn {

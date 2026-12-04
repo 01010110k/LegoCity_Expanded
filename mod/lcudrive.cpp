@@ -1,15 +1,14 @@
 // =============================================================================================
 //  lcudrive.dll - LEGO City Undercover driving overhaul, second generation.
 //
-//  WHY THIS EXISTS (Notes\24-drive-redesign.md has the full argument)
+//  WHY THIS EXISTS
 //  The engine's grip is not a force applied in the vehicle Update: Update only CONFIGURES a Dyno
-//  ContactJoint per wheel, and the solver enforces it later in the frame. vehsim pushed its own
-//  velocity into the car after Update - and the solver then took it back out, every frame, up to
-//  the stock grip limit. Two models were never blended; one silently overruled the other.
+//  ContactJoint per wheel, and the solver enforces it later in the frame. Velocity added to the car
+//  after Update is taken back out by the solver every frame, up to the stock grip limit.
 //
 //  lcudrive works WITH the solver. For the player's car only, it replaces the engine routines
 //  that decide what the solver enforces - steering, the per-wheel joint setup, the stock linear
-//  drag and the scripted donut yaw - so there is exactly one model in the solve, and it is ours.
+//  drag and the scripted donut yaw - so the solver enforces lcudrive's model only.
 //  Traffic runs the stock model. The shared vehicle definitions are never written.
 //
 //  In game:  ] = lcudrive on   [ = stock   Ctrl+Alt+T = telemetry   Ctrl+Alt+R = reload ini
@@ -24,9 +23,9 @@
 #include <cstring>
 #include <cmath>
 #include <share.h>
-#include "inicache.h"                   // [stream3] ini settings from memory: the API re-parses the whole file per call (Notes 95 section 7)
+#include "inicache.h"                   // [stream3] ini settings from memory: the API re-parses the whole file per call
 
-// Every beep the mod makes goes through here (2026-11-15: beeps off by default): [general] beeps = 0
+// Every beep the mod makes goes through here (beeps are off by default): [general] beeps = 0
 // makes them all silent (the timing of the hotkey thread stays: a silent beep returns at once).
 static volatile LONG g_beepsOn = 0;
 static inline BOOL LcuBeep(DWORD f, DWORD ms) { return g_beepsOn ? ::Beep(f, ms) : TRUE; }
@@ -88,13 +87,11 @@ static void Beep2(bool up)
 
 // ---------------------------------------------------------------------------------------------
 //  Which car is the player's.
-//  Player 1's MechCharacter -> alive-checked ref block -> *handle == ApiVehicle*. This chain is
-//  the one vehsim settled on after two earlier attempts failed; it resolved in every session
-//  logged since 2026-08-18.
-//  One exception (2026-10-25): right after a bust on foot the ref twice resolved to a passing
-//  traffic car (a Drakonas in another district, its AI flooring it) and lcudrive drove it for 2 s.
+//  Player 1's MechCharacter -> alive-checked ref block -> *handle == ApiVehicle*.
+//  Exception: right after a bust on foot the ref can resolve to a passing traffic car, which
+//  lcudrive would then drive for about 2 s.
 //  So a vehicle someone else drives is never the player's: a crowd ("krawlie") driver - how all
-//  traffic is driven, the police included (Notes\38 §1.1) - or a character who isn't a player.
+//  traffic is driven, the police included - or a character who isn't a player.
 //  No driver at all still counts, so an empty heli you bailed out of, or a door you're half
 //  through, behave as before.
 // ---------------------------------------------------------------------------------------------
@@ -162,9 +159,8 @@ static void* PlayerVehicle()
         uint8_t* ud = VehicleUserData(veh);
         uint8_t* drv = UserDataDriver(ud);
         const bool npc = drv && drv != mc && At<uint8_t>(drv, 0x3E1) == 0;   // ch+0x3E1: is a player
-        // A boat keeps a crowd crew record in seat 1 while a player sails it (2026-11-14: police boats
-        // arrived only for a swimmer, not for a player sailing a boat - the log refused the player's own
-        // NAVAL_HAULER2 as crowd-driven). So the crowd-driver test doesn't apply to boats, nor to a
+        // A boat keeps a crowd crew record in seat 1 while a player sails it, so the crowd-driver test
+        // would reject the player's own boat (e.g. NAVAL_HAULER2). It doesn't apply to boats, nor to a
         // vehicle whose registered driver is this player.
         const bool crowd = drv != mc && At<int32_t>(veh, eng::VEH_CLASS) != 3 && KrawlieDriverRide(ud);
         if (npc || crowd)
@@ -230,7 +226,7 @@ static uint8_t* Player2Char()
 }
 
 // ---------------------------------------------------------------------------------------------
-//  The player context (2026-11-11: everything is the same for player 2 as for player 1). Every module
+//  The player context (everything works the same for player 2 as for player 1). Every module
 //  was written around ONE player: one car model state, one helicopter, one bike, one parachute,
 //  one controller. Rather than index all of it, player 2 has a parked copy of each module's
 //  per-player state, and SwapCtx() exchanges the live and parked copies. Code that runs for
@@ -275,7 +271,7 @@ static bool ReadModelName(void* def, char* out, int cap)
 #include "lights.h"
 #include "autotest.h"
 #include "hooks.h"
-#include "avoidpool.h"                // [traffix1] the AI avoidance table's 64 places: traffic keeps its share (Notes 115)
+#include "avoidpool.h"                // [traffix1] the AI avoidance table's 64 places: traffic keeps its share
 #include "chute.h"
 #include "heli.h"
 #include "plane.h"
@@ -290,9 +286,9 @@ static bool ReadModelName(void* def, char* out, int cap)
 #include "dino.h"                       // the rideable T-Rex at the airport (after airport.h: its player helpers)
 #include "ptero.h"                      // the Pteranodon flies (after dino.h, chute.h; uses AsP2, wd::, pad::)
 #include "sites.h"                      // vehicles at stands anywhere + Port Atlas as a place (after airport.h, heli.h)
-#include "marina.h"                     // [marina1] berths, anchored boats, boat stations (rides on sites.h; Notes 56)
-#include "garage.h"                     // [garage1] the player's car garages (chains on marina.h's sites callbacks; Notes 85)
-#include "boats.h"                      // [boats2] the traffic boats: spawn spacing + file breaker (after marina.h; Notes 56 section 8)
+#include "marina.h"                     // [marina1] berths, anchored boats, boat stations (rides on sites.h)
+#include "garage.h"                     // [garage1] the player's car garages (chains on marina.h's sites callbacks)
+#include "boats.h"                      // [boats2] the traffic boats: spawn spacing + file breaker (after marina.h)
 static volatile LONG g_cbEditing[2] = { 0, 0 };  // [carbuilder1] a player is editing a builder car: the radio leaves his D-pad alone (carbuilder.h)
 #include "radio.h"
 #include "voice.h"                      // the cut voice lines (before life.h: its people call PedSay)
@@ -344,47 +340,47 @@ static const Config*  g_activeCfg = nullptr;
 static void* volatile g_planeVeh = nullptr;   // the aeroplane whose Update is running under airplane.h
 static const Config*  g_planeCfg = nullptr;
 static volatile bool  g_planeFault = false;   // latched: aeroplanes are stock cars for the session
-#include "crashguard.h"                 // [crashguard] null / free-list guards at the engine sites that crashed 2026-11-19
-#include "scriptguard.h"                // [scriptguard] contain script VM faults, name the script (Notes 117)
+#include "crashguard.h"                 // [crashguard] null / free-list guards at engine sites known to crash
+#include "scriptguard.h"                // [scriptguard] contain script VM faults, name the script
 #include "limits.h"                     // [limits1] a once-a-minute census of the engine's fixed-size tables (read only)
-#include "hitch.h"                      // [stream1] what the game thread did in a long frame (Notes 95)
-#include "viewdist.h"                   // [viewdist1] [gfx] view_distance: the streaming radius (Notes 77)
-#include "waypts.h"                     // [waypts1] map waypoints + SatNav search on the new land (Notes 81)
+#include "hitch.h"                      // [stream1] what the game thread did in a long frame
+#include "viewdist.h"                   // [viewdist1] [gfx] view_distance: the streaming radius
+#include "waypts.h"                     // [waypts1] map waypoints + SatNav search on the new land
 #include "poolwatch.h"                  // [stationfix] the streaming pool checked each update + on the pause menu (repairs the station-crash state)
-#include "kbm.h"                       // [kbm1] W / S drive, the mouse camera, the camera cycle (Notes 82)
-#include "cam1.h"                      // [cam1] vehicle / flight camera: free right stick, idle-delayed drift back, pitch floor (Notes 112)
-#include "boatphys.h"                  // [boatphys1] the player's boat: planing, swell, wakes, jumps (after kbm.h: chains on its boat slot; Notes 96)
-#include "sprint.h"                    // [sprint1] a sprint button on foot, players 1 - 4 (Notes 93)
-#include "fourp.h"                     // [four1] the four-player probe, stage M0 (read only + the optional port test; Notes 75)
+#include "kbm.h"                       // [kbm1] W / S drive, the mouse camera, the camera cycle
+#include "cam1.h"                      // [cam1] vehicle / flight camera: free right stick, idle-delayed drift back, pitch floor
+#include "boatphys.h"                  // [boatphys1] the player's boat: planing, swell, wakes, jumps (after kbm.h: chains on its boat slot)
+#include "sprint.h"                    // [sprint1] a sprint button on foot, players 1 - 4
+#include "fourp.h"                     // [four1] the four-player probe, stage M0 (read only + the optional port test)
 #include "pausemenu.h"                  // Mod Options in the pause menu (reads the state above)
 
 static vsim::BridgeParams g_bridgeP;
 static vsim::BridgeState  g_bridge;
-#include "weather.h"                    // rain, fog, weather zones (reads g_bridge, the players; Notes 53)
-#include "rain3.h"                      // [rain3] the depth rain's camera (IniParams 18-21), the engine rain stage log (Notes 78)
-#include "shark.h"                      // the rare shark: swim freely, a shark only after a long swim (Notes 61)
-#include "fleet.h"                     // [fleet1] the boats as single boats with their own business (after weather.h: its views; boats.h, marina.h; Notes 97)
-#include "barricade.h"                 // [barricade1] police roadblocks ahead of a wanted driver (after fleet.h, wanted.h, dino.h, airport.h; Notes 113)
+#include "weather.h"                    // rain, fog, weather zones (reads g_bridge, the players)
+#include "rain3.h"                      // [rain3] the depth rain's camera (IniParams 18-21), the engine rain stage log
+#include "shark.h"                      // the rare shark: swim freely, a shark only after a long swim
+#include "fleet.h"                     // [fleet1] the boats as single boats with their own business (after weather.h: its views; boats.h, marina.h)
+#include "barricade.h"                 // [barricade1] police roadblocks ahead of a wanted driver (after fleet.h, wanted.h, dino.h, airport.h)
 #include <intrin.h>                     // [backrooms1] __rdtsc (the maze's entropy)
-#include "backrooms.h"                  // [backrooms1] the Backrooms behind the village door (Notes 54)
-#include "gfx.h"                        // the graphics overhaul: grade, AO, draw distance, haze, camera feel (Notes 57)
+#include "backrooms.h"                  // [backrooms1] the Backrooms behind the village door
+#include "gfx.h"                        // the graphics overhaul: grade, AO, draw distance, haze, camera feel
 #include "gfx2.h"                       // [gfx2] bloom, reflections, far blur / sun rays / moonlight floats, frame counter, Auto
 #include "radiologo.h"                  // [radiologo1] the station logo overlay (IniParams 16 / 17; after radio.h, backrooms.h, g_bridge)
-#include "taxiui.h"                     // [taxi7] the Frantic Fares HUD art overlay (IniParams 24 / 25; after radiologo.h, radio.h, g_bridge; Notes 79)
+#include "taxiui.h"                     // [taxi7] the Frantic Fares HUD art overlay (IniParams 24 / 25; after radiologo.h, radio.h, g_bridge)
 #include <new>                          // [round3] placement new (npc_glue.h)
-#include "animals.h"                    // [round3] animals at the Wilds, the farm, beaches, quays (after spots.h; Notes 64)
-#include "npc_glue.h"                   // [round3] the city's people speak (after life.h, voice.h, spots.h, ptero.h, weather.h; Notes 62)
-#include "maplabels.h"                  // [labels1] map pins + location names for the new places (Notes 59 section 6)
-#include "mapzoom.h"                    // [map1] the city map zooms out to the whole world (Notes 102)
-#include "subdist.h"                    // [subdist1] named sub-districts: entry banner, location line, radio ids (Notes 88)
-#include "roofs.h"                      // [rooftops1] rooftop venues: banner, lifts, the club floor (Notes 108; after subdist.h, backrooms.h, wanted.h, radio.h)
-#include "missions.h"                   // [missions1] story missions: completions (radio news) + "Missions: stock game" (Notes 68)
-#include "replay.h"                     // [replay1] replay completed side missions: their start gates open again (Notes 84)
-#include "boom.h"                       // [boom1] car explosions + [ragdoll] throws, the game's own effects / states (Notes 90; after wanted.h, life.h, hooks.h)
-#include "carbuilder.h"                 // [carbuilder1] the in-game car builder: layers per builder car, editor, designs (Notes 92; after garage.h, subdist.h, boom.h)
-#include "weapons.h"                    // [weapons1] blasters, a rocket launcher, a bat; people break apart LEGO-style (Notes 99; after boom.h, carbuilder.h)
-#include "planefx.h"                    // [planefx1] the aeroplanes' sound + wingtip trails (Notes 105; after airplane.h, radio.h, rain3.h, gfx2.h)
-#include "poolsound.h"                  // [poolsound1] the Backrooms' pool rooms: the game's own reverb as a tiled pool hall, water steps and splashes (Notes 114; after backrooms.h)
+#include "animals.h"                    // [round3] animals at the Wilds, the farm, beaches, quays (after spots.h)
+#include "npc_glue.h"                   // [round3] the city's people speak (after life.h, voice.h, spots.h, ptero.h, weather.h)
+#include "maplabels.h"                  // [labels1] map pins + location names for the new places
+#include "mapzoom.h"                    // [map1] the city map zooms out to the whole world
+#include "subdist.h"                    // [subdist1] named sub-districts: entry banner, location line, radio ids
+#include "roofs.h"                      // [rooftops1] rooftop venues: banner, lifts, the club floor (after subdist.h, backrooms.h, wanted.h, radio.h)
+#include "missions.h"                   // [missions1] story missions: completions (radio news) + "Missions: stock game"
+#include "replay.h"                     // [replay1] replay completed side missions: their start gates open again
+#include "boom.h"                       // [boom1] car explosions + [ragdoll] throws, the game's own effects / states (after wanted.h, life.h, hooks.h)
+#include "carbuilder.h"                 // [carbuilder1] the in-game car builder: layers per builder car, editor, designs (after garage.h, subdist.h, boom.h)
+#include "weapons.h"                    // [weapons1] blasters, a rocket launcher, a bat; people break apart LEGO-style (after boom.h, carbuilder.h)
+#include "planefx.h"                    // [planefx1] the aeroplanes' sound + wingtip trails (after airplane.h, radio.h, rain3.h, gfx2.h)
+#include "poolsound.h"                  // [poolsound1] the Backrooms' pool rooms: the game's own reverb as a tiled pool hall, water steps and splashes (after backrooms.h)
 
 // [missions1] own fault switch: a fault = no mission news and nothing suspended for the session (the mask goes back to 0).
 static int MissionsFault(EXCEPTION_POINTERS* ep)
@@ -508,7 +504,7 @@ static CallPatch g_shotPatches[] = {
     { "crime shot",      wd::SITE_SHOT_KRAWLIE_B, wd::FN_KRAWLIE_HIT,  nullptr, 0, false },
     { "crime shot prop", wd::SITE_SHOT_PROP,      wd::FN_PROP_BOLTHIT, nullptr, 0, false },
 };
-// [taxi2 2026-11-25] The .sf script compiler's error sink 0x140660430(const char* message): every compile error
+// [taxi2] The .sf script compiler's error sink 0x140660430(const char* message): every compile error
 // ("Unknown function/state/action %s", "Unknown state %s", the parser's syntax errors - formatted by 0x14065D850)
 // passes through it, at these 16 call sites [P: every E8 to it in .text]. The retail game shows them nowhere; a
 // script with one error simply never runs (how a new mod script fails silently). Logged here, then passed on.
@@ -536,7 +532,7 @@ static uint64_t __fastcall Hook_ScriptErr(const char* msg, uint64_t b, uint64_t 
     __except (EXCEPTION_EXECUTE_HANDLER) {}
     return reinterpret_cast<ScriptErrFn>(g_base + FN_SCRIPT_ERR)(msg, b, c, d);
 }
-// [taxi3 2026-11-26] Runtime lookups: ScriptHelper::GetNamed* (locator, level, character, gizmo, area, spline ...)
+// [taxi3] Runtime lookups: ScriptHelper::GetNamed* (locator, level, character, gizmo, area, spline ...)
 // report a missing name through 0x14010F490(int found, ctx, const char* fmt, const char* name), an empty stub in
 // retail [P: 23 E8 sites, fmt in r8, the name in r9, ecx = (result != null)]. A script that names a locator or level
 // that does not exist just gets an empty handle - logged here when found == 0.
@@ -868,8 +864,8 @@ static void RunCopPost(void* veh, const wd::Cop& cop, float skidLat)
     __except (WantedFault(GetExceptionInformation())) {}
 }
 
-// After our car's Update: the skid byte from our tyres, not the stock spin (model.h WriteSkid,
-// Notes\36); and the SpinDonut bit (only the skipped SpinDonut writes it) can never stick.
+// After our car's Update: the skid byte from our tyres, not the stock spin (model.h WriteSkid);
+// and the SpinDonut bit (only the skipped SpinDonut writes it) can never stick.
 static void RunWriteSkid(void* veh)
 {
     __try
@@ -1016,7 +1012,7 @@ static bool PlaneCarThunk(void* veh, float dt, UpdateFn orig)
 }
 
 // ---------------------------------------------------------------------------------------------
-//  Life at the new places (spots.h, Notes\51): people and driving cars from the life-spot data. Its
+//  Life at the new places (spots.h): people and driving cars from the life-spot data. Its
 //  world tick runs from the population manager's update (after the stands); a route's car gets its
 //  pedals and wheel in its own Update (CarThunk). Its own fault switch: a fault = nobody and nothing
 //  new for the session, what was out is let go once.
@@ -1044,7 +1040,7 @@ static void RunSpots(void* pm, void* info, const Config& cfg)
     __except (SpotsFault(GetExceptionInformation())) {}
 }
 
-// [backrooms1] the Backrooms (backrooms.h, Notes 54): its own fault switch. A fault = the Backrooms off for the session,
+// [backrooms1] the Backrooms (backrooms.h): its own fault switch. A fault = the Backrooms off for the session,
 // the kill height put back, its statues gone; nothing else changes. br::g_stopReq (Unhook) lets go on the game thread.
 static volatile bool g_backroomsFault = false;
 static int BackroomsFault(EXCEPTION_POINTERS* ep)
@@ -1150,7 +1146,7 @@ static void __fastcall CarThunk(void* veh, float dt)
         g_activeVeh = nullptr;
         RunWriteSkid(veh);
     }
-    if (isCop) RunCopPost(veh, cop, 1.0f);      // the game's car skid threshold (Notes\36)
+    if (isCop) RunCopPost(veh, cop, 1.0f);      // the game's car skid threshold
     if (mine)
     {
         RunObserve(veh, cfg, active);
@@ -1378,7 +1374,7 @@ static void __fastcall BikeThunk(void* veh, float dt)
 
 // ---------------------------------------------------------------------------------------------
 //  Wanted mode: cPopulationManager::Update (slot 13) - the director runs after the original, in
-//  the system phase that owns the traffic and pursuit lists (wanted.h, Notes\33 §7.1).
+//  the system phase that owns the traffic and pursuit lists (wanted.h).
 // ---------------------------------------------------------------------------------------------
 static int WantedFault(EXCEPTION_POINTERS* ep)
 {
@@ -1403,7 +1399,7 @@ static void RunWanted(void* pm, void* info, const Config& cfg)
 }
 
 // ---------------------------------------------------------------------------------------------
-//  The radio and the game's own sound (Notes\37), once a frame on the game thread. The game's music
+//  The radio and the game's own sound, once a frame on the game thread. The game's music
 //  (TT's NuSound: the TrackManager fader in front of the "Music" bus - score, chase and mission
 //  music; free roam has none of its own) fades to `[radio] game_music` while the radio plays and
 //  back after; the duck the game puts on its music under dialogue and jingles, and its Volume
@@ -1503,7 +1499,7 @@ static void Release()
 }
 
 // Where the player is, and in what, for the news ({district} / {vehicle} renders): the game's own
-// district lookup (Notes\37 §5: position -> streaming cell -> LegoCityDistrictSystem record), twice a
+// district lookup (position -> streaming cell -> LegoCityDistrictSystem record), twice a
 // second, and the vehicle's model name -> a fills.json class whenever the vehicle changes.
 static const uintptr_t RVA_LEVELGRID = 0x1C6A768, FN_GRID = 0x47C0, FN_CELL = 0x611320;
 static const uintptr_t RVA_DISTRICTS = 0x17ECA20, FN_DISTRICT = 0xCAD40;
@@ -1585,7 +1581,7 @@ static void WhereOnFoot(const float p[3])
 
 // While in a vehicle: the radio's D-pad buttons are hidden from the game (D-pad left / right open
 // the Criminal Scanner), the way the game blocks a held button: OR'd into the pad's blocked mask and
-// taken out of this frame's held / pressed / released (Notes\37 §3). The radio reads XInput itself.
+// taken out of this frame's held / pressed / released. The radio reads XInput itself.
 static void BlockPad(const Config& cfg)
 {
     if (!cfg.radio_enable || !cfg.radio_pad_block) return;
@@ -1780,7 +1776,7 @@ static uint64_t __fastcall Hook_BoltVehicle(void* bolts, void* bolt, void* veh, 
 }
 
 // ---------------------------------------------------------------------------------------------
-//  Ambient life (life.h, Notes\40): after wanted mode in the same tick, its own fault switch.
+//  Ambient life (life.h): after wanted mode in the same tick, its own fault switch.
 // ---------------------------------------------------------------------------------------------
 static int LifeFault(EXCEPTION_POINTERS* ep)
 {
@@ -1813,13 +1809,13 @@ static void RunLife(void* pm, void* info, const Config& cfg)
         }
         const bool blocked = wd::MissionRunning() || wd::g_shown > 0 || br::Quiet();   // [backrooms1] || Quiet (lf::Tick, lf::Party)
         lf::Tick(w.lvl, dt, cfg, static_cast<int>(rd::g_district), g_enabled && cfg.life_enable, blocked);
-        lf::Party(w.lvl, dt, cfg, g_enabled, blocked);                  // the krawlie dance party (Notes\46)
+        lf::Party(w.lvl, dt, cfg, g_enabled, blocked);                  // the krawlie dance party
         { float rp[3]; float rr = 0.0f; if (rf::TakeDance(rp, rr)) { const bool any = lf::Dance(w.lvl, rp, rr); Log("    rooftops: Club Apex's floor - %s\n", any ? "the people on it dance" : "nobody standing about there"); } }   // [rooftops1]
     }
     __except (LifeFault(GetExceptionInformation())) {}
 }
 
-// The cut voice lines (voice.h, Notes 46): after life (its people queue their lines), own fault switch.
+// The cut voice lines (voice.h): after life (its people queue their lines), own fault switch.
 static int VoiceFault(EXCEPTION_POINTERS* ep)
 {
     if (!vc::g_fault)
@@ -2032,7 +2028,7 @@ static void RunSitesRelease()
 }
 
 // ---------------------------------------------------------------------------------------------
-//  [boats2] The traffic boats (boats.h, Notes 56 section 8): the boat map's spawn spacing and the file
+//  [boats2] The traffic boats (boats.h): the boat map's spawn spacing and the file
 //  breaker. Its own fault switch: a fault = the stock spacing back, nothing more from here this session.
 // ---------------------------------------------------------------------------------------------
 static int BoatsFault(EXCEPTION_POINTERS* ep)
@@ -2055,7 +2051,7 @@ static void RunBoats(void* pm, void* info, const Config& cfg)
         float dt = PtrOk(info) ? At<float>(info, 0x18) : 0.0f;
         if (!IsFin(dt) || dt <= 0.0f || dt > 0.25f) dt = 1.0f / 60.0f;
         bt::Tick(pm, dt, cfg, g_enabled && g_slotCar != nullptr, g_enabled);
-        fl::Tick(pm, dt, cfg, g_enabled && g_slotCar != nullptr && !br::Quiet());   // [fleet1] the boats as agents (Notes 97)
+        fl::Tick(pm, dt, cfg, g_enabled && g_slotCar != nullptr && !br::Quiet());   // [fleet1] the boats as agents
     }
     __except (BoatsFault(GetExceptionInformation())) {}
 }
@@ -2069,15 +2065,15 @@ static void RunFleetRelease()
 }
 
 // ---------------------------------------------------------------------------------------------
-//  The safe sea (2026-11-14: any fall into the water at Port Atlas ended in an immediate shark
-//  death, which made the island close to impossible to leave). The shark is a level
+//  The safe sea. Without it any fall into the water at Port Atlas is an immediate shark death,
+//  which makes the island close to impossible to leave. The shark is a level
 //  setting, deadly_deep_water <depth> (parser 0x1407EC3C9 -> float 0x141C9D708): while it is > 0,
 //  LegoFloating's entry test 0x14096A090 refuses a character over a terrain type flagged 0x100000
 //  (table 0x14117D2C4, 36-byte entries) unless the character def is immune_to_deadly_water [P].
 //  That float's only reader is that test [P, disp scan]. The open sea's floor is that type; Port
 //  Atlas has no seabed of its own yet. So while either player is east of safe_sea_x the float is
 //  held at 0 (the game's value is put back when both are west of it, and at unhook). That the
-//  shark death needs the refusal is [I] until played.
+//  shark death needs the refusal is [I].
 // ---------------------------------------------------------------------------------------------
 static const uintptr_t RVA_DEADLY_DEPTH = 0x1C9D708;
 static float g_seaStock = 0.0f;       // the game's own depth, as last seen (> 0)
@@ -2094,7 +2090,7 @@ static void SafeSeaRestore()
     g_seaHeld = false;
 }
 
-// The rare shark (shark.h, Notes 61): one tick per world update. A fault = the game's own shark for
+// The rare shark (shark.h): one tick per world update. A fault = the game's own shark for
 // the session (the gate passes everything through from that moment).
 static int SharkFault(EXCEPTION_POINTERS* ep)
 {
@@ -2149,7 +2145,7 @@ static void RunSafeSea(const Config& cfg)
 }
 
 // ---------------------------------------------------------------------------------------------
-//  Weather (weather.h, Notes 53): the engine asks for each view's post-effect settings once a frame;
+//  Weather (weather.h): the engine asks for each view's post-effect settings once a frame;
 //  we put the fog / rain of where that view's camera is into them and let the engine carry on. Its
 //  own fault switch: a fault = no weather for the session, the game's own settings untouched from the
 //  next frame (they are rebuilt from the level every frame, so nothing of ours can stay behind).
@@ -2190,7 +2186,7 @@ static void RunWeatherClear()
     __except (EXCEPTION_EXECUTE_HANDLER) {}
 }
 
-// [rain3] after the evaluator: the depth rain's camera, the engine rain stage's state (Notes 78)
+// [rain3] after the evaluator: the depth rain's camera, the engine rain stage's state
 static void RunRain3View(void* view, uint8_t* settings)
 {
     __try
@@ -2207,7 +2203,7 @@ static uintptr_t __fastcall Hook_PostEval(void* mgr, void* view, uint8_t* settin
     const wx::EvalFn orig = wx::g_origEval;
     if (!g_unhooked) gfx::Pre(view, settings);                  // gfx: the level's own fog, before the weather writes
     if (!g_unhooked && !g_weatherFault) RunWeatherView(view, settings);
-    if (!g_unhooked) gfx::ViewFrame(view, settings, g_enabled);   // gfx: grade, AO, rim, draw distance, haze (Notes 57)
+    if (!g_unhooked) gfx::ViewFrame(view, settings, g_enabled);   // gfx: grade, AO, rim, draw distance, haze
     const uintptr_t r = orig(mgr, view, settings);
     if (!g_unhooked && !g_weatherFault) RunRain3View(view, settings);   // [rain3] the depth rain's camera, after the evaluator
     if (!g_unhooked) gfx2::Post(view, settings, g_enabled);      // [gfx2] after the evaluator: bloom, cube-map exposure, the frame counter
@@ -2227,9 +2223,9 @@ static void __fastcall Hook_CamCopy(void* src, void* dst)
     InterlockedDecrement(&g_inFlight);
 }
 
-#include "station.h"                    // [station1] "Return to Police Station" = outside, that player only (Notes 69; needs wd::, br::, g_backroomsFault)
+#include "station.h"                    // [station1] "Return to Police Station" = outside, that player only (needs wd::, br::, g_backroomsFault)
 
-// [subdist1] the entry banner (subdist.h, Notes 88): the characters (and vehicles) of g_players[0] / [1], the two
+// [subdist1] the entry banner (subdist.h): the characters (and vehicles) of g_players[0] / [1], the two
 // HUD slots. Read only; subdist.h has its own fault latch.
 static void RunSubdist()
 {
@@ -2260,7 +2256,7 @@ static void __fastcall PMThunk(void* pm, void* info)
     orig(pm, info);
     hz::Mark(0);                                                   // [stream1] the world update's own time
     lim::Tick((GetTickCount64() - g_t0) / 1000.0, pm);            // [limits1] read only
-    avp::Tick((GetTickCount64() - g_t0) / 1000.0);                // [traffix1] the avoidance table census + full warning (Notes 115)
+    avp::Tick((GetTickCount64() - g_t0) / 1000.0);                // [traffix1] the avoidance table census + full warning
     rd::g_gameSeen = static_cast<LONG>(GetTickCount());     // the world is running: radio clocks too
     if (!g_unhooked && !g_wantedFault) RunWanted(pm, info, g_cfgBuf[g_cfgIdx]);
     else if (!g_unhooked) wd::FaultCleanup(pm);            // after a wanted-mode fault: what it had out goes back, once
@@ -2301,7 +2297,7 @@ static void __fastcall PMThunk(void* pm, void* info)
     else if (!g_unhooked && !si::g_released) RunSitesRelease();
     if (!g_unhooked && !bt::g_fault) RunBoats(pm, info, g_cfgBuf[g_cfgIdx]);           // [boats2] after the stands / marinas (their boats are theirs)
     else if (!g_unhooked && !bt::g_restored) { bt::Restore("the boats code faulted"); if (!fl::g_released) RunFleetRelease(); }
-    if (!g_unhooked) bk::Run(pm, info, g_cfgBuf[g_cfgIdx], g_enabled && g_slotCar != nullptr && !br::Quiet());   // [barricade1] roadblocks (own fault switch; Notes 113)
+    if (!g_unhooked) bk::Run(pm, info, g_cfgBuf[g_cfgIdx], g_enabled && g_slotCar != nullptr && !br::Quiet());   // [barricade1] roadblocks (own fault switch)
     if (!g_unhooked && !g_spotsFault) RunSpots(pm, info, g_cfgBuf[g_cfgIdx]);          // after the stands (its parked cars are theirs)
     else if (!g_unhooked && !sp::g_released) RunSpotsRelease();
     if (!g_unhooked && !g_animalsFault) RunAnimals(pm, info, g_cfgBuf[g_cfgIdx]);      // [round3] after the spots (one spawner turn each)
@@ -2321,7 +2317,7 @@ static void __fastcall PMThunk(void* pm, void* info)
     if (!g_unhooked) txu::Publish();                                 // [taxi7] the Frantic Fares HUD art (IniParams 24 / 25)
     if (!g_unhooked) RunSubdist();                                   // [subdist1] the entry banner (the game's own area-name text)
     if (!g_unhooked) mz::Tick(g_cfgBuf[g_cfgIdx]);                  // [map1] the map's far zoom, pan margins, minimap speed zoom
-    if (!g_unhooked && vsim::BridgeLockedQ(g_bridge) && g_bridge.base) fp4::HudPublish(g_bridge.base);   // [four1] the players 3 / 4 badges (IniParams 22 / 23; Notes 75)
+    if (!g_unhooked && vsim::BridgeLockedQ(g_bridge) && g_bridge.base) fp4::HudPublish(g_bridge.base);   // [four1] the players 3 / 4 badges (IniParams 22 / 23)
     if (!g_unhooked && !mis::g_fault) RunMissions(g_cfgBuf[g_cfgIdx]);   // [missions1] completions + the mission gate
     if (!g_unhooked && !rpl::g_fault) RunReplay(g_cfgBuf[g_cfgIdx]);    // [replay1] completed side missions: the set of gates, on / off
     if (!g_unhooked) bm::Tick(pm);                                   // [boom1] explosions' shake / shock / shove / chain, the ragdoll throws
@@ -2409,7 +2405,7 @@ static void __fastcall LightMgrThunk(void* mgr, void* ctx, int* msg, void* r9)
 }
 
 // ---------------------------------------------------------------------------------------------
-//  The jetpack: the one call to UpdateAstroJetPack (jetpack.h, Notes\30).
+//  The jetpack: the one call to UpdateAstroJetPack (jetpack.h).
 // ---------------------------------------------------------------------------------------------
 static int JetFault(EXCEPTION_POINTERS* ep)
 {
@@ -2446,7 +2442,7 @@ static uint64_t __fastcall Hook_Jetpack(void* ch, uint64_t held)
     return r;
 }
 
-// The hooked HINT_HELI_NOEXIT call (Notes\26): the stub hands us the pilot's user data (rdi)
+// The hooked HINT_HELI_NOEXIT call: the stub hands us the pilot's user data (rdi)
 // and character (rsi) too. Handled = no hint; otherwise the game's own "can't get out here".
 static bool RunOffPadExit(uint8_t* ud, uint8_t* ch)
 {
@@ -3187,7 +3183,7 @@ static DWORD WINAPI Main(LPVOID)
     _snprintf_s(g_iniPath, sizeof(g_iniPath), _TRUNCATE, "%slcudrive.ini", g_dir);
     IniChanged();
     LoadConfig(g_iniPath, g_cfgBuf[0]);
-    offr::LoadIni(g_iniPath);                    // [offroad1] [offroad] loose ground (Notes 116)
+    offr::LoadIni(g_iniPath);                    // [offroad1] [offroad] loose ground
     InterlockedExchange(&g_beepsOn, g_cfgBuf[0].beeps);
     g_cfgBuf[1] = g_cfgBuf[0];
     g_cfgRaw[0] = g_cfgRaw[1] = g_cfgBuf[0];      // [missions1] no mask at startup
@@ -3222,13 +3218,13 @@ static DWORD WINAPI Main(LPVOID)
     cc::Init(g_base, g_cfgBuf[0]);
     cg::Init(g_base, GetPrivateProfileIntA("general", "crash_guards", 1, g_iniPath) != 0);   // [crashguard]
     sg::Init(g_base, GetPrivateProfileIntA("general", "script_guard", 1, g_iniPath) != 0);   // [scriptguard]
-    bm::Init(g_base, g_iniPath);                                                              // [boom1] [explosions] + [ragdoll], four call patches (Notes 90)
-    wpn::Init(g_base, g_iniPath);                                                             // [weapons1] [weapons], two call patches on the bolt step (Notes 99)
-    pfx::Init(g_iniPath);                                                                     // [planefx1] [planefx] + the sound thread (idle until a plane is flown; Notes 105)
-    cb::Init(g_base, g_iniPath);                                                              // [carbuilder1] [carbuilder], three call sites of the stage-layer write (Notes 92)
-    bk::LoadIni(g_iniPath);                                                                   // [barricade1] [barricade] (Notes 113)
+    bm::Init(g_base, g_iniPath);                                                              // [boom1] [explosions] + [ragdoll], four call patches
+    wpn::Init(g_base, g_iniPath);                                                             // [weapons1] [weapons], two call patches on the bolt step
+    pfx::Init(g_iniPath);                                                                     // [planefx1] [planefx] + the sound thread (idle until a plane is flown)
+    cb::Init(g_base, g_iniPath);                                                              // [carbuilder1] [carbuilder], three call sites of the stage-layer write
+    bk::LoadIni(g_iniPath);                                                                   // [barricade1] [barricade]
     rg::g_guest = [](int i) -> uint8_t* { return (i >= 0 && i < fp4::kGuestCount && fp4::s_guests[i].step == fp4m::kGuestHuman) ? fp4::s_guests[i].ch : nullptr; };   // [boom1] ragdoll for players 3 / 4 (four1)
-    fp4::Init(GetPrivateProfileIntA("fourp", "probe", 0, g_iniPath) != 0,                    // [four1] Notes 75
+    fp4::Init(GetPrivateProfileIntA("fourp", "probe", 0, g_iniPath) != 0,                    // [four1]
               static_cast<int>(GetPrivateProfileIntA("fourp", "ports", 2, g_iniPath)),
               GetPrivateProfileIntA("fourp", "join3", 0, g_iniPath) != 0,
               GetPrivateProfileIntA("fourp", "split_test", 0, g_iniPath) != 0,
@@ -3238,15 +3234,15 @@ static DWORD WINAPI Main(LPVOID)
               GetPrivateProfileIntA("fourp", "guest_test", 0, g_iniPath) != 0);
     lim::Init(g_base, GetPrivateProfileIntA("general", "limits_log", 1, g_iniPath) != 0);   // [limits1]
     vd::Init(g_base, g_iniPath);                                                             // [viewdist1]
-    hz::Init(g_iniPath);                                                                     // [stream1] hitch log (Notes 95)
+    hz::Init(g_iniPath);                                                                     // [stream1] hitch log
     wp::Install(g_base, g_iniPath);                                                          // [waypts1] before the city builds its route search
     kbm::Install(g_base);                                                                    // [kbm1] the pad post-process call, the camera requests, the boat Update slot
-    cam1::Install(g_base, g_iniPath);                                                        // [cam1] the chase camera's turn step (one call site; [vehcam], Notes 112)
-    avp::Install(g_base, g_iniPath); spt::g_room = &avp::RoomSpawner;                        // [traffix1] the avoidance table guard + its two refusal counters ([traffic], Notes 115)
-    psd::Install(g_base, g_iniPath);                                                         // [poolsound1] the reverb area search + the footstep call (two call sites, one reverb vtable slot; [poolsound], Notes 114)
-    bp::Install(g_base);                                                                     // [boatphys1] the boat Update slot, chaining on kbm's (Notes 96)
+    cam1::Install(g_base, g_iniPath);                                                        // [cam1] the chase camera's turn step (one call site; [vehcam])
+    avp::Install(g_base, g_iniPath); spt::g_room = &avp::RoomSpawner;                        // [traffix1] the avoidance table guard + its two refusal counters ([traffic])
+    psd::Install(g_base, g_iniPath);                                                         // [poolsound1] the reverb area search + the footstep call (two call sites, one reverb vtable slot; [poolsound])
+    bp::Install(g_base);                                                                     // [boatphys1] the boat Update slot, chaining on kbm's
     sprint::Install(g_base);                                                                 // [sprint1] the sprint check call in the on-foot locomotion
-    // [drivers1 2026-11-26] Traffic cars on the mod's roads had nobody at the wheel. A traffic car's driver is a
+    // [drivers1] Without this, traffic cars on the mod's roads have nobody at the wheel. A traffic car's driver is a
     // krawlie from the zone "CityWideDriverZone" (CityKrawlieManager vt[29] 0x1400AEB60) - but only when the car's x / z
     // lie inside that zone's box (zone+0x28 -> +0x40 / +0x48 min, +0x50 / +0x58 max), i.e. inside the stock city;
     // otherwise the base class looks for a krawlie zone at the car, and the new areas have none. The first of the four

@@ -1,9 +1,9 @@
 // =============================================================================================
-//  sprint.h - [sprint1] a sprint button on foot, for players 1 - 4 (Notes 93). Needs (before it): Log, g_base,
+//  sprint.h - [sprint1] a sprint button on foot, for players 1 - 4. Needs (before it): Log, g_base,
 //  PtrOk, At, g_cfgBuf / g_cfgIdx, g_unhooked, g_inFlight, pad.h (pad::g_getState, pad::g_gamePorts),
 //  mdl::KeyDownInGame, hooks.h (CallPatch / ApplyPatch / RemovePatch). The decisions are in sprint_model.h.
 //
-//  How the game moves a character on foot [P, Notes 93 section 2]: the locomotion routine 0x14067EF10 (this =
+//  How the game moves a character on foot [P]: the locomotion routine 0x14067EF10 (this =
 //  the move state, [this+0x30] = the character) picks tiptoe / walk / run from the move stick (ctrl+0x20,
 //  ctrl = ch+0x6A8; < 0.5 / < 0.8 / 0.8+) at the definition's speeds ([ch+0x650]+0x50: +0x28 tiptoe, +0x2C walk,
 //  +0x30 run, +0x34 sprint - the parsers 0x14089D500 .. 0x14089D5C0 of tiptoe_speed .. sprint_speed), then calls
@@ -23,7 +23,7 @@
 //  Not ours (NPCs, other characters, the button up): untouched apart from the optional auto-sprint off.
 //  [parity1] Players 1 / 2 read the pad pad.h's PortFor names (the same one their vehicles use, [coop] pad_p1 /
 //  pad_p2 included); players 3 / 4 the game's port table. Each player's presses / sprints / refusals are counted and
-//  summed up in the log at most once a minute (Notes 118).
+//  summed up in the log at most once a minute.
 //  Cost per locomotion call: the original call, a few loads; for a player at most one XInputGetState per 8 ms.
 // =============================================================================================
 #pragma once
@@ -38,7 +38,7 @@ static const uintptr_t RVA_PORTS = 0x1A97FA0, RVA_GPLAYERS = 0x1C74920;
 static const uintptr_t CH_HUMAN = 0x3E1, CH_SLOT = 0x3E3, CH_CTRL = 0x6A8, CH_DEF = 0x650, DEF_DATA = 0x50;
 static const uintptr_t DEF_RUN = 0x30, DEF_SPRINT = 0x34, CTRL_MAG = 0x20, CTRL_TIMER = 0x30, MOVE_CH = 0x30;
 
-// the code the offsets above were read from [P, 2026-11-28]: checked before the call is patched
+// the code the offsets above were read from [P]: checked before the call is patched
 static const struct { uintptr_t rva; uint8_t n; uint8_t b[24]; } kSig[] = {
     // mov rcx, r14 ; call 0x14067FB20 (the site itself is checked by ApplyPatch)
     { 0x67F505, 3,  { 0x49, 0x8B, 0xCE } },
@@ -79,7 +79,7 @@ struct Slot
     bool     padDown = false;
     DWORD    padSkip = 0;         // a port whose read failed: not again before this tick
     bool     said = false;
-    // [parity1] evidence per player (Notes 118): what happened to the button, summed up in the log every 60 s
+    // [parity1] evidence per player: what happened to the button, summed up in the log every 60 s
     int      port = -2;           // the XInput port last read for this player (-1 none, -2 not yet)
     bool     btnPrev = false;     // the button last frame (press counting only; the model keeps its own edge)
     uint32_t presses = 0, starts = 0, refused = 0, lowStick = 0, noPad = 0, readFail = 0;
@@ -237,7 +237,7 @@ static void Body(void* move, const SprintConfig& c, bool& ran, char& res)
     if (o.write && (s.written != 0.0f || o.speed != in.stockSprint)) SetSpeed(s, ch, o.speed);
     if (o.timer == sprm::kTimerZero) At<float>(ctrl, CTRL_TIMER) = 0.0f;
     else if (o.timer == sprm::kTimerRefill && At<float>(ctrl, CTRL_TIMER) < 1.0f) At<float>(ctrl, CTRL_TIMER) = 1.0f;
-    // [parity1] the evidence: a press, and what came of it (Notes 118)
+    // [parity1] the evidence: a press, and what came of it
     if (button && !s.btnPrev) ++s.presses;
     s.btnPrev = button;
     if (o.started) ++s.starts;

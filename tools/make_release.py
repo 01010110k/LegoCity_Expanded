@@ -1,4 +1,4 @@
-"""make_release.py - regenerate the whole public release from the toolkit in one command (Notes\\70-release.md).
+"""make_release.py - regenerate the whole public release from the toolkit in one command.
 
     python -I Tools\\release\\make_release.py [--version 0.1.0] [--out D:\\release_out] [--work D:\\release_work]
                                               [--game <game folder, read only>] [--skip-verify] [--no-build] [--no-repo]
@@ -31,8 +31,8 @@ SETUP = os.path.join(NATIVE, "out", "Setup.exe")
 DEFAULT_GAME = r"C:\Program Files (x86)\Steam\steamapps\common\LEGO City Undercover"
 ARCHIVES = ["GAME.DAT"] + ["GAME%d.DAT" % i for i in range(9)]
 PART = 1900 * 1024 * 1024                                     # GitHub release assets must stay under 2 GiB
-MOD_NAME = "LegoCity Expanded"                                # public name (2026-11-25: github.com/01010110k/LegoCity_Expanded)
-AUTHOR = "Victor Knai"                                        # the author's public name for LICENSE / credits / commits (2026-11-25)
+MOD_NAME = "LegoCity Expanded"                                # public name (github.com/01010110k/LegoCity_Expanded)
+AUTHOR = "Victor Knai"                                        # the author's public name for LICENSE / credits / commits
 AUTHOR_EMAIL = os.environ.get("LCU_AUTHOR_EMAIL", "102343435+01010110k@users.noreply.github.com")   # GitHub noreply, never a real address
 
 def sha256(path):
@@ -232,8 +232,8 @@ def build_lists(game, work, recipe, patch, version):
         if s in by_sha:
             frompatch.append(("LCUMod\\npc_vo\\" + n, by_sha[s][0], by_sha[s][1], s, "core"))
         elif n.lower() in by_name:
-            # 0.2.0: npcvol1 (Notes 62 section 12) re-finished the 105 paks inside PATCH.DAT while Drive\npc_vo kept the
-            # older takes; the release ships PATCH.DAT's (the same lines, louder) so both routes match and nothing ships twice
+            # 0.2.0: the 105 voice paks inside PATCH.DAT are newer (louder) than the copies in Drive\npc_vo;
+            # the release ships PATCH.DAT's so both routes match and nothing ships twice
             off, size, s2 = by_name[n.lower()]
             frompatch.append(("LCUMod\\npc_vo\\" + n, off, size, s2, "core")); renamed += 1
         else:
@@ -491,7 +491,7 @@ def make_repo(out_root, version, docs_vals, report):
         if f.endswith((".h", ".cpp")) or f == "build.bat":
             shutil.copyfile(os.path.join(src, f), os.path.join(mod, f))
     for f in ["dinput8_proxy.cpp", "dinput8.def", "build_proxy.bat", "levelslots.h", "levelslots_table.h", "charslots.h", "charslots_table.h",
-              "avoidslots.h", "avoidslots_table.h"]:                          # 0.2.0: avoid128 (Notes 115 section 7)
+              "avoidslots.h", "avoidslots_table.h"]:                          # 0.2.0: avoid128
         t = open(os.path.join(src, "proxy", f), encoding="utf-8").read()
         # the developer build's fallback paths (the dll, avoidslots' ini) are the author's own folder: a neutral one in the public copy
         t = re.sub(r'L"C:\\\\Users\\\\[^\\"]+\\\\LCU-Modding\\\\Drive\\\\lcudrive\.(dll|ini)"', r'L"C:\\\\LCU-Modding\\\\Drive\\\\lcudrive.\1"', t)
@@ -560,7 +560,7 @@ def main():
     for n, src in [("LDraw-CAlicense.txt", os.path.join(TOOLKIT, "World", "kit", "ldraw", "dl", "lib", "ldraw", "CAlicense.txt")),
                    ("LDraw-CAlicense4.txt", os.path.join(TOOLKIT, "World", "kit", "ldraw", "dl", "lib", "ldraw", "CAlicense4.txt"))]:
         shutil.copyfile(src, os.path.join(rel, "licenses", n))
-    for n in ["3Dmigoto-COPYING.txt", "3Dmigoto-LICENSE.GPL.txt"]:     # 3Dmigoto is GPL v3 (its COPYING.txt + LICENSE.GPL.txt, fetched 2026-11-25)
+    for n in ["3Dmigoto-COPYING.txt", "3Dmigoto-LICENSE.GPL.txt"]:     # 3Dmigoto is GPL v3 (its COPYING.txt + LICENSE.GPL.txt)
         shutil.copyfile(os.path.join(HERE, "licenses_extra", n), os.path.join(rel, "licenses", n))
     payload_doc_vals = dict(VERSION=version, LDRAW_CREDITS=ldraw_credits())
     stage = os.path.join(work, "stage")
@@ -584,7 +584,7 @@ def main():
     open(os.path.join(stage, "README.txt"), "w", encoding="utf-8", newline="").write(md_to_txt(readme_md))
     core.append((os.path.join(stage, "README.txt"), "LCUMod\\README.txt"))
     cl, cbytes = pack(core, os.path.join(rel, "core.lcupak"), work, "core")
-    if vals["CORE_MB"] != mb(cl):     # the first run did not know the core size yet: once more with it
+    if vals["CORE_MB"] != mb(cl):     # the first pass did not know the core size: run again with it
         vals["CORE_MB"] = mb(cl)
         readme_md = fill(open(os.path.join(DOCS, "README.md"), encoding="utf-8").read(), vals)
         open(os.path.join(stage, "README.txt"), "w", encoding="utf-8", newline="").write(md_to_txt(readme_md))

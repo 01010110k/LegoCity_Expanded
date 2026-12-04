@@ -1,5 +1,5 @@
 // =============================================================================================
-//  radio.h - the in-game radio (Notes\35): plays radio_model.h's stations while you drive.
+//  radio.h - the in-game radio: plays radio_model.h's stations while you drive.
 //
 //  Its own thread, its own audio: Media Foundation decodes the MP3s, XAudio2 plays them (a
 //  second XAudio2 engine next to the game's). The game thread only publishes facts - "the
@@ -8,11 +8,11 @@
 //
 //    in a vehicle (and the game running)  -> the current station, from wherever it is right now
 //    on foot, paused, loading            -> fades out; every station's clock keeps running while
-//                                           the world does (the GTA trick)
+//                                           the world does (as in GTA)
 //    a station change                    -> a burst of tuning static, then the new station
 //    a host intro over a song's intro    -> the song ducks under the voice
 //
-//  The listener's music on every station (2026-11-13, spec v1): with `music` (or music_<id>) other than ai,
+//  The listener's music on every station: with `music` (or music_<id>) other than ai,
 //  a station keeps its host, IDs, calls, ads and news, and its music comes from the listener:
 //    library   their files, sorted onto the stations by genre (radio_genre.h, radio_library.h), or
 //              a playlist_<id> folder / .m3u
@@ -59,12 +59,12 @@ static volatile LONG g_stop     = 0;
 static volatile LONG g_cfgVer   = 0;      // bumped when the settings below change
 static volatile LONG g_hold     = 0;      // a cutscene is playing (the game thread asks the game)
 static volatile LONG g_newsHold = 0;      // [missions1] a mission runs (missions.h's gate): no mission flash now
-static volatile LONG g_duck1000 = 1000;   // the game's own music duck x 1000: dialogue, jingles (Notes\37 §4)
+static volatile LONG g_duck1000 = 1000;   // the game's own music duck x 1000: dialogue, jingles
 static volatile LONG g_vol1000  = 1000;   // the game's Volume option x 1000
 static volatile LONG g_audible  = 0;      // out: the radio is (or is fading) on - the game thread lowers
                                           // the game's music for it
 static const volatile uint8_t* g_pauseByte = nullptr;   // the game's "paused" byte (static, safe to read here)
-static volatile LONG g_district = -1;     // the game's district index (Notes\37 §5), -1 = not known
+static volatile LONG g_district = -1;     // the game's district index, -1 = not known
 static const char* volatile g_areaFill = nullptr;   // [subdist1] the mod's district as a {district} id (subdist.h), or null
 static const char* volatile g_subFill = nullptr;    // [subdist1] the sub-district's {district} id, or null
 static volatile LONG g_vehClass = -1;     // kVehicleFill index of what the player drives, -1 = on foot
@@ -153,7 +153,7 @@ struct Settings
     float    missionKeepH = 6.0f, missionRecapChance = 0.35f, missionRecapH = 3.0f, missionRecapGapMin = 20.0f;
     int      missionRecapMax = 2, missionRecapReuse = 1, missionOnce = 0;
     char     missionState[MAX_PATH] = {}; // lcudrive_missionnews.txt beside the DLL (absolute)
-    // the music (spec v1 section 8)
+    // the music
     uint8_t  music = radio::SRC_AI;       // the global source
     StationKeys stn[16];                  // per-station keys
     int      nStn = 0;
@@ -942,7 +942,7 @@ static void OpenTunedLink(bool fromKey)
     else Log("!!! radio: playlist_%s: not a link the radio opens (only spotify: and https://)\n", st.id.c_str());
 }
 
-// R8: the music app as the radio found it, its own volume back, the ledger cleared. Once.
+// the music app as the radio found it, its own volume back, the ledger cleared. Once.
 static void FinalRelease(const char* why)
 {
     if (g_appFinal) return;
@@ -974,7 +974,7 @@ static bool IsTrackClip(int clip)
     return clip >= 0 && clip < static_cast<int>(g_lib.clips.size()) && g_lib.clips[clip].kind == radio::K_TRACK;
 }
 
-// A listener's file made Windows' decoder throw or fault, inside the game (spec I5): the stream is
+// A listener's file made Windows' decoder throw or fault, inside the game: the stream is
 // dropped without touching its reader again, the file leaves every pool, what airs moves on, and the
 // library is off for the session (its stations talk, or play the AI songs). The game goes on.
 static void TrackFault(Stream& s, const char* what)
@@ -1018,7 +1018,7 @@ static bool OpenSafe(Stream& s, const radio::Clip& c, int clipIdx, double eventS
     catch (...) { s.clip = clipIdx; s.eventStart = eventStart; TrackFault(s, "opening"); return false; }
 }
 
-// ---- [missions1] the mission newscasts (Notes\68 section 6) -----------------------------------------
+// ---- [missions1] the mission newscasts -----------------------------------------
 // The game thread posts a completed mission's id (missions.h); this thread keeps the queue (msm::NewsQueue,
 // saved to lcudrive_missionnews.txt), plays each flash once on the station the player listens to - after
 // the item airing now ends, never into it; at the next song boundary (mission_news_interrupt = 1) or the
@@ -1202,7 +1202,7 @@ static DWORD WINAPI Thread(LPVOID)
     float bus = 0.0f;
     bool retune = true;
     double playedEvent = -1.0, overPlayed = -1.0;   // which airing each voice last started (a clip
-                                                    // that ends a hair early must not start again)
+                                                    // that ends slightly early must not start again)
     LONG lastWanted = 0, lastBusted = 0, lastHeli = 0;
     WORD padPrevButtons = 0, padPrevButtons2 = 0;
     LARGE_INTEGER qf, q0; QueryPerformanceFrequency(&qf); QueryPerformanceCounter(&q0);
@@ -1306,7 +1306,7 @@ static DWORD WINAPI Thread(LPVOID)
         }
 
         // ---- the music sources: settings, the library scan, the app, the hotkeys ---------------------
-        // Guarded (spec I5): a fault here turns off the part it came from - the library or the app -
+        // Guarded: a fault here turns off the part it came from - the library or the app -
         // for the session, never the radio or the game.
         {
             bool resolve = false;
@@ -1449,8 +1449,8 @@ static DWORD WINAPI Thread(LPVOID)
         last = now;
         const radio::World w = WorldNow();
 
-        // wanted mode on the news: a level up, a police helicopter on you (news:wanted_heli - rendered
-        // since the first batch, never picked until wanted mode had helicopters), or getting away
+        // wanted mode on the news: a level up, a police helicopter on you (news:wanted_heli),
+        // or getting away
         // Co-op: g_wanted is the higher of the two levels, so a bust with the other player still wanted
         // isn't followed by "got away", and the other player's level-ups come through g_levelNews.
         const LONG wl = g_wanted, bc = g_busted, hn = g_heliNews, ln = g_levelNews;
@@ -1646,7 +1646,7 @@ static DWORD WINAPI Thread(LPVOID)
                     if (c.kind == radio::K_TRACK)
                     {
                         // one of the listener's files: no loudness data (measured as it plays), its real
-                        // length. Opened with the decoder guarded (spec I5): a fault drops the file and
+                        // length. Opened with the decoder guarded: a fault drops the file and
                         // turns the library off for the session.
                         HRESULT why = S_OK;
                         bool faulted = false;

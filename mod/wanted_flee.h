@@ -1,9 +1,9 @@
 // =============================================================================================
-//  wanted_flee.h - traffic that flees a chase (2026-11-15). Included by wanted.h (namespace wd);
+//  wanted_flee.h - traffic that flees a chase. Included by wanted.h (namespace wd);
 //  the decisions are wanted_model.h's Flee* (harness-checked), this is the engine side.
 //
-//  The cut-content pass (Notes\46 §1 item 8): Vehicle.DriverlessFlee, the never-scripted sibling of
-//  the used DriverlessPursue. Its Execute 0x140118A10 [P, read 2026-11-15]:
+//  Cut content: Vehicle.DriverlessFlee, the never-scripted sibling of
+//  the used DriverlessPursue. Its Execute 0x140118A10 [P]:
 //    * the target (its first argument): a character (script value type 8, the object's +0xC4 bit
 //      0x1000) -> ch->vt[60]() hands a handle to 0x14073DF20 (target type 2, the weak link at +0x28,
 //      list head +0x190 on the other side); or a vehicle (type 9) -> its user data (0x1404A8970 - 0x10)
@@ -30,7 +30,7 @@ typedef void (__fastcall* FleeTgtVehFn)(void* tgt, void* obj, int i, float f);  
 typedef void (__fastcall* FleeTgtSetFn)(void* dst, const void* src);               // 0x14073E280
 typedef void (__fastcall* FleeTgtFreeFn)(void* tgt);                               // 0x140104CF0
 static const uintptr_t FN_FLEE_TGTVEH = 0x73DFC0, FN_FLEE_TGTSET = 0x73E280, FN_FLEE_TGTFREE = 0x104CF0;
-static const uintptr_t RVA_VT_CAR = 0xCE3368;     // ApiVehicleCar (re2 PRIMER)
+static const uintptr_t RVA_VT_CAR = 0xCE3368;     // ApiVehicleCar
 static const int TASK_DRIVERLESS_FLEE = 0x32, FLEE_SLOT = 1;
 static const uintptr_t FT_TARGET = 0x150, FT_SPEED = 0x1A8, FT_LANE = 0x1B0, FT_LANE2 = 0x1B8;
 

@@ -1,8 +1,8 @@
 // =============================================================================================
-//  wanted_officers.h - the police on foot (Notes\38). Part of wanted.h (namespace wd).
+//  wanted_officers.h - the police on foot. Part of wanted.h (namespace wd).
 //
-//  Until 2026-10-25 the police never left their vehicles to pursue the player, so a
-//  stun or tie with nobody outside to fire it looked wrong; and cops walking about did not
+//  In the stock game the police never leave their vehicles to pursue the player, so a
+//  stun or tie with nobody outside to fire it would look wrong; and cops walking about do not
 //  join in on the chase. While you're wanted and on foot:
 //    * a chasing police car or motorbike within get-out range is held - the game's own StopTask in its AI's
 //      slot 1, the one Chase's whistle uses (0x14016E433) - and once it has stopped, its krawlie
@@ -76,12 +76,12 @@ static const int SLOT_TOP = 2;                          // the brain runs only i
 static const int FLAG_INVULNERABLE = 0x59;              // set on every krawlie turned into a character
 // Status flags have three priority layers. 0x1406687B0 takes the layer as a THIRD argument, a pointer to an
 // int (it only forwards r8 to 0x1406686F0, which reads it at once). The krawlie turn sets 2, 0x59 and 5 on
-// layer 0 (0x1406A3EF1..0x1406A3F2A), and the game's own callers pass &0. The first build passed two
-// arguments; the stale r8 faulted at 0x140668701 the moment the first officer landed (2026-10-26 12:01).
+// layer 0 (0x1406A3EF1..0x1406A3F2A), and the game's own callers pass &0. Passing only two
+// arguments leaves a stale r8, which faults at 0x140668701 when the first officer lands.
 static const int kFlagLayer0 = 0;
 // The other two flags the krawlie turn sets (0x1406A3EF6, 0x1406A3F2A), named by the legacy script
 // functions that set the same ids: 2 = IgnoreAsTarget (0x1408545D0), 5 = ImmuneToBolts (0x140854B30).
-// With 2 left on, the player's attacks never pick the officer: he can't be fought (2026-11-11).
+// With 2 left on, the player's attacks never pick the officer: he can't be fought.
 static const int FLAG_IGNORE_AS_TARGET = 2, FLAG_IMMUNE_TO_BOLTS = 5;
 // The game's own kill (0x14079AE80), with the arguments its terrain-kill and Doomed callers pass
 // (0x140894382, 0x14068ADE6): type 3, no killer, 1, 1, 1, 0.0f. A LEGO character falls apart.
@@ -157,7 +157,7 @@ static bool LiveChar(uint8_t* ch, void* def)
            At<void*>(ch, 0x650) == def && !reinterpret_cast<DeadFn>(g_base + FN_DEAD)(ch);
 }
 
-// NPC characters are heap objects with no pool to check against (Notes\40b §7): a destroyed one's
+// NPC characters are heap objects with no pool to check against: a destroyed one's
 // memory gets reused. So each one we hold gets a game target (TgtChar), whose weak reference
 // clears when he's destroyed - 0x1407112D0 tests it.
 typedef bool (__fastcall* TgtOkFn)(void* t);
@@ -221,9 +221,8 @@ static bool OrderGoto(uint8_t* ch, uint8_t* target, float range, uint32_t gait)
 
 // The brain (0x140585CC9..): three slots, each a pending task (+0x168 + 8*slot, what NewTask fills) and a
 // queue (+0x180 + 0x58*slot: head +0x28, count +0x38). A pending task CLEARS its slot's queue and becomes its
-// only entry at the next update, so every order restarts whatever ran there. The 2026-11-11 test: 25
-// officers got out and none closed in over a minute - their run order was being renewed every 0.75 s. Now
-// it's renewed only once the last one has ended (the goto ends on arrival; its target follows you live).
+// only entry at the next update, so every order restarts whatever ran there. Renewing the
+// run order every 0.75 s restarts it each time, so no officer closes in. It is renewed only once the last one has ended (the goto ends on arrival; its target follows you live).
 static bool SlotBusy(uint8_t* ch, int slot)
 {
     uint8_t* brain = At<uint8_t*>(ch, 0x78);
@@ -352,7 +351,7 @@ static void OrderRelease(uint8_t* cop)
 
 // ---- the cars -----------------------------------------------------------------------------------
 // Stop it where it is: StopTask at slot 1, above the chase in slot 0, which stays queued - so the
-// population manager keeps counting it and never re-tasks it (Notes\38 §2).
+// population manager keeps counting it and never re-tasks it.
 static bool HoldCar(void* veh, uint8_t* ud)
 {
     void* ai = At<void*>(veh, 0x68);
@@ -405,7 +404,7 @@ static uint8_t* DismountTask(uint8_t* ch)
 }
 
 // The character the jack made out of this car's driver. There's no character pool to search
-// (*(int*)0x141C7F518 is only ever written 0 - Notes\40b §7), so it's found from the car: the
+// (*(int*)0x141C7F518 is only ever written 0), so it's found from the car: the
 // dismount task holds a weak ref to the car's user data (task+0x78, assigned by 0x1402ADCB0), and
 // weak refs are linked into their target's own circular list (head ud+8, next node+8). The task's
 // character is its weak ref at +0x60, filled on its first update (0x140791130: brain+0x290 - 0x88),
@@ -445,11 +444,10 @@ static const char* ModelOf(void* veh, char* buf, int cap)
 // ---- the walking cops ---------------------------------------------------------------------------
 // The krawlie manager (0x14002F1F0 on the world) lists its zones at +0xE0 (next +8, name +0x78);
 // each zone's pool: base +0x38, stride +0x40, count +0x44. A krawlie: position +0xB0, flags +0xD2
-// (bit 0 going, 0xC riding), its KrawlieType record at [k+0xD8]+0x370 (Notes 90 §6.1): +0x10 the CharDef
+// (bit 0 going, 0xC riding), its KrawlieType record at [k+0xD8]+0x370: +0x10 the CharDef
 // name ("NPC_CitizenMale01", "NPC_Cop05"), +0x20 the MechCharDef name - set for one stock type in 170
 // (Miner_Pickaxe -> Miner_Miner01) and the def the krawlie -> character turn prefers (0x1406A3D10).
-// 2026-11-28: this read +0x20 only, so it was null for every ordinary pedestrian (life cast only miners,
-// the npc scans found nobody, wanted counted 0 cops). Now: the MechCharDef if set, else the CharDef.
+// The name used: the MechCharDef if set, else the CharDef (+0x20 alone is null for every ordinary pedestrian).
 static const char* KrawlieDefName(uint8_t* k)
 {
     uint8_t* m = PtrOk(k) ? At<uint8_t*>(k, 0xD8) : nullptr;
@@ -680,7 +678,7 @@ static void OfficersTick(const World& w, float dt, int level, bool chase, const 
     if (!PtrOk(p1)) return;
     void* you = PlayerVehicle();
     g_offP.fireRange = cfg.wanted_officer_fire;
-    g_offP.backRange = 0.0f;                           // v1: nobody re-seats; they're let go, their cars fade
+    g_offP.backRange = 0.0f;                           // nobody re-seats; they're let go, their cars fade
     g_offP.fightRange = cfg.wanted_officers_fight ? 2.0f : 0.0f;
     g_offP.breakRange = 3.2f;                          // you stepped back: he runs at you again
     g_offP.refightS = 1.8f;                            // s between his punches
@@ -872,9 +870,8 @@ static void OfficersTick(const World& w, float dt, int level, bool chase, const 
             break;
         }
         case officers::kFightOrder:
-            // The game's own attack task (Character_Attack's recipe, OrderFight) took the top slot and then
-            // did nothing in two test runs: 18 report lines of officers standing 0.2-2 u from the player,
-            // not one blow. So the punch is ours: he turns to you, swings, and it lands if you're in reach.
+            // The game's own attack task (Character_Attack's recipe, OrderFight) takes the top slot and then
+            // does nothing: the officers stand 0.2-2 u from the player and never strike. So the punch is ours: he turns to you, swings, and it lands if you're in reach.
             if (!o.flagCleared) MakeFightable(o);
             if (before != officers::kFight) Log("    wanted: officer #%d squares up to you (%.1f u)\n", o.id, in.dist);
             if (g_punchCool <= 0.0f && o.punchT <= 0.0f && !Me().down.on && !Me().bust.on)

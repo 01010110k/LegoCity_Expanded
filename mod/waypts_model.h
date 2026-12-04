@@ -1,6 +1,6 @@
 // =============================================================================================
 //  waypts_model.h - [waypts1] the pure part of waypts.h (no engine access; tested by
-//  test\waypts_test.cpp). Notes 81.
+//  test\waypts_test.cpp).
 //
 //  ModAreaAccepts(...) decides whether a map waypoint the game refused may be placed: only when the
 //  game's own preconditions hold (a player character that is in play, a satnav with a destination

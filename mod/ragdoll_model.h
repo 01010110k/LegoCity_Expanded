@@ -1,7 +1,7 @@
 // =============================================================================================
 //  ragdoll_model.h - [ragdoll] the pure logic (no game memory): parameters, the launch a car hit or a
 //  blast gives, the car-hit test, the phase machine with its watchdog, and the budget. ragdoll.h does
-//  the engine calls; test\ragdoll_harness.cpp checks this file. Notes 90 section 5.
+//  the engine calls; test\ragdoll_harness.cpp checks this file.
 // =============================================================================================
 #pragma once
 #include <cmath>
@@ -41,7 +41,7 @@ struct Params
     float cooldown      = 2.5f;   // s before the same player can be thrown again
     int   in_missions   = 0;      // 0 = off while a story mission runs
     int   log           = 1;
-    // physics = 1: the rigid-body ragdoll (ragdoll_phys.h, Notes 90 section 7); 0 = the anim throw above
+    // physics = 1: the rigid-body ragdoll (ragdoll_phys.h); 0 = the anim throw above
     int   physics       = 1;
     float gravity       = 0.0f;   // u/s^2 (0 = the character's own, ch+0x200)
     float drag          = 0.15f;  // 1/s, linear
@@ -91,12 +91,12 @@ struct Params
     float dodge_chance  = 0.7f;   // share of the aware ones that dive
     float dodge_distance_scale = 0.8f; // dive only when the car is this many seconds (at its closing speed) away or less
     int   heap_min_mb   = 3;      // MB: no pedestrian is turned into a character with less in the engine heap's largest block
-                                  // (a turn allocates kilobytes; 32 refused 9 in 10 turns on 11-30 with the streaming at x2.5;
-                                  // 8 refused whole minutes at 5 MB on 12-02 / 12-03: 8 -> 3, with the tight band below)
+                                  // (a turn allocates kilobytes; 32 refuses 9 in 10 turns with the streaming at x2.5, and
+                                  // 8 refuses for minutes at a time at 5 MB; 3 works with the tight band below)
     int   heap_soft_mb  = 8;      // MB: under this (and at heap_min_mb or more) at most heap_tight_peds turned pedestrians at once
     int   heap_tight_peds = 6;    // turned pedestrians held at once while the largest block is under heap_soft_mb
-    int   avoid_reserve = 12;     // places of the 64-place AI avoidance table a turn leaves free (ragdollfix 12-03: the
-                                  // [traffic] avoid_reserve 16 refused 9 in 10 turns; 6 let the table fill: ragdollfix2)
+    int   avoid_reserve = 12;     // places of the 64-place AI avoidance table a turn leaves free (the
+                                  // [traffic] avoid_reserve 16 refuses 9 in 10 turns; 6 lets the table fill)
     int   max_turned    = 8;      // our turned pedestrians in the game at once: thrown / lying + walking off after the get-up
                                   // (each keeps his avoidance place until the game turns him back into the crowd)
     float walk_max      = 45.0f;  // s a released one is counted while walking off; after that he no longer counts
@@ -339,7 +339,7 @@ inline int HeapGate(unsigned long long largestMB, int turnedPeds, const Params& 
     if (largestMB < static_cast<unsigned long long>(p.heap_soft_mb) && turnedPeds >= p.heap_tight_peds) return 1;
     return 0;
 }
-// ragdollfix2: may one more pedestrian be turned, with `held` of ours thrown / lying and `walking` released but still
+// May one more pedestrian be turned, with `held` of ours thrown / lying and `walking` released but still
 // characters (each holds a place in the 64-place avoidance table until the game turns him back into the crowd)?
 inline bool TurnCapOk(int held, int walking, const Params& p) { return held + walking < p.max_turned; }
 // Under load: more people at once lie shorter, the limbs go first.
@@ -389,7 +389,7 @@ inline V3 OwnCarOffset(V3 off, const Params& p)
 }
 
 // The sweep's memory: a person it has dealt with is left alone for `recheck` s (not re-tested, re-leapt or
-// re-refused every frame - 11-30: 1,522 - 2,467 "type" refusals a minute for the same few). A small ring.
+// re-refused every frame: otherwise 1,500 - 2,500 "type" refusals a minute for the same few). A small ring.
 struct Seen { const void* k[64]; double until[64]; int next; };
 inline bool SeenRecently(const Seen& s, const void* k, double now)
 {

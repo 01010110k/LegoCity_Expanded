@@ -1,5 +1,5 @@
 // =============================================================================================
-//  stream_model.h - [stream1 2026-11-29] the pure logic of the streaming changes in viewdist.h (Notes 95).
+//  stream_model.h - [stream1] the pure logic of the streaming changes in viewdist.h.
 //  No game memory is touched here: the harness (test\stream_harness.cpp) runs all of it on plain data.
 //
 //    Track / TrackUpdate   one point of interest followed from gather to gather: smoothed velocity, a jump
@@ -8,7 +8,7 @@
 //    LeadPoint             where streaming should look ahead to: speed x lead seconds along the velocity, capped
 //    CountRing             how many grid slots the game's ring pass will collect for a set of points: it keeps
 //                          100 full-detail + 100 far-view slots for ALL points together and drops the rest
-//                          silently (Notes 77 section 1.4), so every extra point is checked against this first
+//                          silently, so every extra point is checked against this first
 //    Grace                 unload hysteresis: an unload the game asks for is held for a few seconds; one that
 //                          stops being asked for while held was wanted again (a reload avoided)
 // =============================================================================================

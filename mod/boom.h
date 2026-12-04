@@ -1,7 +1,7 @@
 // =============================================================================================
-//  boom.h - [explosions] more epic car explosions, the game's own way (Notes 90).
+//  boom.h - [explosions] bigger car explosions, made with the game's own effects and functions.
 //
-//  The stock chain (all [P] by disassembly, Notes 90 section 1):
+//  The stock chain (all [P] by disassembly):
 //    TakeDamage (ud vt[25], 0x140191CF0) at health 0, car near (sim LOD 1, class not 3 / 6): a fuse at ud+0x458
 //    of `launch` seconds (1.0 for a wall hit), veh+0xFC7 |= 0x20. Far / boats / Hover: straight to Destroy.
 //    LCGeneric update 0x140196000, fuse out: stage ud+0x382 0 -> 1, the VEH_GrndExplode prefab at the car
@@ -25,7 +25,7 @@
 // =============================================================================================
 #pragma once
 #include "boom_model.h"
-#include "ragdoll.h"                 // [ragdoll] people thrown by cars and blasts (Notes 90 section 5)
+#include "ragdoll.h"                 // [ragdoll] people thrown by cars and blasts
 
 namespace bm {
 

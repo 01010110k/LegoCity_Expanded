@@ -7,11 +7,11 @@
 //  For the player's helicopter lcudrive takes the body's velocities BEFORE that update, lets the
 //  update run (rotor, sound, flags and the terrain probe all keep working), puts the velocities
 //  back - which undoes every one of those writes at once - and applies heli_model.h instead.
-//  Only while the game's own pilot logic says "flying" (user-data state 2, Notes\26); boarding,
+//  Only while the game's own pilot logic says "flying" (user-data state 2); boarding,
 //  a helipad landing, getting out, a wrecked helicopter and every AI or scripted one are left
 //  entirely to the engine.
 //
-//  Getting out (Notes\26): the game decides it in ApiVehicleUserData_HoveringAircraft::Update -
+//  Getting out: the game decides it in ApiVehicleUserData_HoveringAircraft::Update -
 //  over a helipad it lands you, over a crash mat you bail out, anywhere else it shows "you can't
 //  get out here". lcudrive takes that last call (0x1401A9154): low and slow, it replays the end
 //  of the game's own pad landing (state 4) and the heli parks where it is; otherwise you jump out
@@ -20,7 +20,7 @@
 //  habit of lifting an abandoned heli 5 u and pinning it in the air (state 8) is turned into
 //  that same fall - for the helicopter you just left, never for a crash-mat or scripted one.
 //
-//  Free flight (Notes\27): the turn-around walls, the world-Y 35 climb cap and the per-tile
+//  Free flight: the turn-around walls, the world-Y 35 climb cap and the per-tile
 //  minimum-height floors are all in the same pilot code; each is a one-byte patch, switched on
 //  while lcudrive flies helicopters and back off with `[` / unhook.
 // =============================================================================================
@@ -131,7 +131,7 @@ static void LogNewHeli(void* veh)
 }
 
 // ---------------------------------------------------------------------------------------------
-//  Free flight: the pilot code's walls, height cap and floors (Notes\27), one byte each.
+//  Free flight: the pilot code's walls, height cap and floors, one byte each.
 // ---------------------------------------------------------------------------------------------
 static BytePatch g_ffPatch[] = {
     // "mov [ud+12E0h], 9" (turn around) -> "mov [ud+12E0h], 2" (keep flying): trigger zones,
@@ -416,8 +416,8 @@ static void WreckPost(void* veh, const float lv0[3], const float av0[3], const C
     if (telemetry) TelemetryWreck(veh, inst, in, o);
     // The hard landing destroys it - the game's own explosion through TakeDamage (vehdamage.h). Judged on
     // the speed it hit at (the impact frame's jump, or its speed just before the ground), not the biggest
-    // single-frame jump afterwards: the contact solver spreads an impact over frames, and the old test
-    // (o.dv > 9) let a 29 u fall survive at 9.6 u/s. A fall of more than 2 s always ends it.
+    // single-frame jump afterwards: the contact solver spreads an impact over frames, and a test on
+    // that (o.dv > 9) lets a 29 u fall survive at 9.6 u/s. A fall of more than 2 s always ends it.
     if (cfg.heli_wreck_on_crash && !g_wr.wrecked && g_wr.w.phase >= 1 &&
         (g_wr.w.impactSpeed >= cfg.heli_crash_speed || o.dv >= cfg.heli_crash_speed || g_wr.w.t - g_wr.w.restT > 2.0f))
     {
@@ -478,7 +478,7 @@ static bool Fly(void* veh, const float lv0[3], const float av0[3], const Config&
     g_ct.primed = false;                                                // re-armed below once we write
     // Sim LOD 5 (far from / not seen by a camera - e.g. the other co-op player's view): the engine's hover
     // update stops right after the base update - no servo, so no terrain probe either, and the height
-    // above ground would freeze. Run the probe ourselves. (Read as a damage stage until 2026-11-13.)
+    // above ground would freeze. Run the probe ourselves.
     if (stage != 1 && g_terrain)
     {
         void* hd = At<void*>(veh, eng::VEH_HDRIVE);
@@ -505,17 +505,17 @@ static bool Fly(void* veh, const float lv0[3], const float av0[3], const Config&
         thrF = At<float>(ctrl, eng::CTRL_THROTTLE);
         revF = At<float>(ctrl, eng::CTRL_REVERSE);
         brkF = At<float>(ctrl, eng::CTRL_BRAKE);
-        // the forward key may arrive as throttle / reverse instead of the stick axis (first flight:
-        // +0x04 stayed 0 the whole time while the heli was flown around)
+        // the forward key may arrive as throttle / reverse instead of the stick axis
+        // (+0x04 can stay 0 the whole time the heli is flown)
         if (std::fabs(in.cFwd) < 0.05f) in.cFwd = Clampf(thrF - std::fmax(revF, brkF), -1.0f, 1.0f);
     }
     // A controller's left stick, read directly. The game turns it into "steer toward where the stick
     // points, throttle = how far" (camera-relative): pulling back while flying forward arrives as MORE
-    // throttle plus a turn (2026-10-24 flight: throttle in 93% of the frames at speed, reverse never;
+    // throttle plus a turn (in flight: throttle in 93% of the frames at speed, reverse never;
     // only at a standstill does back read as reverse). Here: up = nose down / forward, back = nose up
     // / back, sideways = turn. Centred, or on the keyboard: the game's fields, as before.
-    // The turn takes the stick's X as it is: the game's own turn field has that sign (with it, left was
-    // left); negated, in the 2026-10-24 10:2x test flight left and right were inverted.
+    // The turn takes the stick's X as it is: the game's own turn field has that sign (with it, left is
+    // left; negated, left and right are inverted).
     if (cfg.heli_stick_direct)
     {
         pad::Poll();
@@ -528,7 +528,7 @@ static bool Fly(void* veh, const float lv0[3], const float av0[3], const Config&
     }
     // We only ever fly the PLAYER's helicopter, so it is occupied by definition. (The FC8 bit is
     // not set for the player - the engine finds the driver through a seat lookup - and reading it
-    // spooled the rotor down to nothing on the first flight.)
+    // spools the rotor down to nothing.)
     in.occupied = 1;
 
     // crash damage: the impulse the physics step applied since our last write

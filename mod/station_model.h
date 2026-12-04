@@ -1,12 +1,12 @@
 // =============================================================================================
-//  station_model.h - "Return to Police Station" = outside the station, only the player who asked
-//  (2026-11-24, "station1"). The pure part: no engine, no Windows - test\station_harness.cpp runs it.
+//  station_model.h - "Return to Police Station" = outside the station, only the player who picked it
+//  ("station1"). The pure part: no engine, no Windows - unit-tested.
 //
 //  WHY (co-op): "Return to Police Station" returns the player to outside the police station
 //  instead of inside it, so the other player is not disrupted and there is no long loading
 //  screen.
 //
-//  THE STOCK ACTION [P exe bytes, Notes\69]: the pause menu (menu 2, update 0x14080AB60) shows
+//  THE STOCK ACTION [P exe bytes]: the pause menu (menu 2, update 0x14080AB60) shows
 //  QUIT_TO_HUB "Return to Police Station" when game+0x335D != 0; picking it sets the mode int
 //  *(int*)0x1417EC104 = 1 and pushes the confirm menu 0x24; its "Yes" (menu 0x24's update
 //  0x1400412F0, cursor 0, accept) tail-jumps `jmp 0x14003ACA0` (rcx = the menu, edx = the mode,

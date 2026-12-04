@@ -2,12 +2,12 @@
 //  copter_model.h - the police helicopter's autopilot (wanted_heli.h flies it). Pure model: plain
 //  floats in, new body velocities out, so test\copter_harness.cpp runs it as is.
 //
-//  Why lcudrive flies it at all (Notes\33 §3, Notes\43 §2): nothing in the game AI-flies a
+//  Why lcudrive flies it at all: nothing in the game AI-flies a
 //  helicopter. No script follows or circles anything with one; there is no flying AI task (the task
 //  factory has none); the traffic pursuit can't drive a Hover vehicle (ChaseTask's decomposition
 //  switches on def+0x1D4 = 1 car / 2 bike / 3 boat, and VehicleDefHover writes 6, 0x1404CBBB2) [P];
 //  and the engine's own servo would fly a Police_Responder at its Max Velocity 6 u/s, 0.5 u off the
-//  ground [P]. So, as with the player's helicopter (heli.h, Notes\28): the body's velocities are
+//  ground [P]. So, as with the player's helicopter (heli.h): the body's velocities are
 //  taken before ApiVehicleHover::Update, the update runs (rotor, sound, siren, the terrain probe),
 //  and this model's velocities are written over what it wrote.
 //
@@ -27,7 +27,7 @@
 //    * leaving (the level dropped, the chase is over): it climbs `leaveClimb` and flies off
 //      away from the suspect at `leaveSpeed`; the director fades it out once it's far.
 //  No gravity term: the hover update keeps the engine's gravity at 0 while it flies (0x1404AB840 ->
-//  veh+0x2EC, Notes\28), and the base update's gravity write is overwritten with the rest.
+//  veh+0x2EC), and the base update's gravity write is overwritten with the rest.
 // =============================================================================================
 #pragma once
 #include <cmath>

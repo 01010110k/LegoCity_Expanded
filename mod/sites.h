@@ -1,12 +1,12 @@
 // =============================================================================================
 //  sites.h - vehicles waiting at stands anywhere ([sites] in lcudrive.ini), and Port Atlas as a
-//  place the mod knows (2026-11-15). The decisions are in sites_model.h so the harness can run
-//  them; this is the engine side. airport.h is the same thing for the airport's planes - this is
+//  place the mod knows. The decisions are in sites_model.h (pure, so a test harness can run
+//  them); this is the engine side. airport.h is the same thing for the airport's planes - this is
 //  its general form: any model, any kind, any place, the places read from the ini.
 //
-//  The problem: Port Atlas had no boats or helicopters, so it was close to impossible to leave
-//  the island. So boats wait off the quay and a helicopter on the apron - and a
-//  boat on Fresco's east waterfront, to get there in the first place.
+//  Purpose: Port Atlas has no boats or helicopters of its own, so the island is hard to leave.
+//  Boats wait off its quay and a helicopter on its apron, and a boat waits on Fresco's east
+//  waterfront to get there.
 //
 //  What this does, from cPopulationManager::Update after the original (the system phase, as
 //  airport.h and dino.h), for each stand of [sites] stand1..stand12:
@@ -18,7 +18,7 @@
 //      `leave` of it for 10 s, and a fresh one stands on the (clear) stand again;
 //    * nobody within `far` -> faded; a story mission -> the waiting ones fade, none appear;
 //    * NEVER removed while a player is in it or within 8 u of it (sites_model.h MayRemove).
-//  Slots 13..24 (2026-11-18, Notes)) are not ini lines: config.h fills them from the life-spot data's
+//  Slots 13..24 are not ini lines: config.h fills them from the life-spot data's
 //  "car" lines (spots_model.h) - parked scenery cars at the new places, kind "scenery": a car, no map pin.
 //  It stands down while lcudrive is off ([) and when [sites] enable = 0. On unhook (and once after
 //  a fault here) everything goes back, for every stand: the pin off, the vehicle faded unless a
@@ -43,11 +43,11 @@
 //        airport.h parks its planes).
 //    [P] helicopters: sf_residential_0822_helicoper.sf makes its SkyBringer with CreateAIVehicle
 //        and waits for GetDriver(): a script-spawned helicopter is boarded with no more than that.
-//        Its pilot data (HoveringAircraft, Notes\26) is born in state 2, "flying" [P 0x1401A6623]:
+//        Its pilot data (HoveringAircraft) is born in state 2, "flying" [P 0x1401A6623]:
 //        the occupied bit stays set and it hovers at its HeightTargetActive, rotor turning. State 0
 //        is "parked": the vehicle side clears the occupied bit, the servo uses HeightTargetIdle,
 //        gravity is back, the body rests - where a helicopter is after any pad landing, and Begin
-//        (boarding) leaves it for 1 -> 2 [P Notes\26 2.2]. So a waiting helicopter of ours is put in
+//        (boarding) leaves it for 1 -> 2 [P]. So a waiting helicopter of ours is put in
 //        state 0 once ([sites] heli_settle; the write heli.h's WreckPre already makes) [I: that the
 //        born-in-2 one takes it like a landed one]. Flying it afterwards is heli.h's business as for
 //        any helicopter a player flies (it looks at the player's vehicle, not at who made it); its
@@ -55,7 +55,7 @@
 //        no helipad gizmo and no minimum-height tiles of its own [I].
 //    [U] the boat map (PopulationManagers +0xF0, loaded after Act 2 mission 12): SpawnAIVehicle
 //        copies lane handles into the vehicle's user data; whether a boat made before the map is
-//        loaded misbehaves was never seen. The log line of the spawn is the first evidence.
+//        loaded misbehaves has not been observed; the spawn's log line records it.
 // =============================================================================================
 #pragma once
 #include "sites_model.h"
@@ -88,7 +88,7 @@ static bool     g_there[2] = { false, false };   // player i is at Port Atlas
 static float    g_prevPos[2][3] = {};            // each player's position on the last tick
 static bool     g_prevOk[2] = { false, false };
 static float    g_settle = 0.0f;                 // > 0: a player jumped a moment ago (sites_model.h Facts.settling)
-// [marina1] marina.h rides on this update (Notes 56): its berths / station boats tick right after the stands, with the
+// [marina1] marina.h rides on this update: its berths / station boats tick right after the stands, with the
 // same spawn turn, the same one-spawn-per-update flag and the same teleport hold; each side holds while the other spawns.
 typedef void (*AfterFn)(void* pm, void* lvl, float dt, const Config& cfg, bool on, bool world, bool mission,
                         const float pp[2][3], const bool ppOk[2], bool& spawned, bool settling);

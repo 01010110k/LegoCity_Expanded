@@ -1,5 +1,5 @@
 // =============================================================================================
-//  diycars_model.h - [diycars1] the DIY-car GARAGE (Notes\71). Pure: test\diycars_harness.cpp runs it as is.
+//  diycars_model.h - [diycars1] the DIY-car GARAGE. Pure (unit-tested).
 //
 //  A DIY car is a real vehicle of the game once World\diycars\diycars.py has put it into PATCH.DAT
 //  (SmallCars_CraterDIY1 .. 8: AITypes Vehicle.Residential, its own .cd with the player's stats). Its
@@ -10,8 +10,8 @@
 //  cars = model, model, ... -> one [sites] stand per car (sites_model.h's Stand, kind car), in a row
 //  from the garage point toward the car's RIGHT, `spacing` apart, all facing `heading`. sites.h then does
 //  what it does for every stand (appear while a player is near, parked, map pin, taken = yours, faded
-//  when left elsewhere and nobody is near, never removed beside a player) - the machinery the airport
-//  planes (Pegasus / ThunderRoc, new vehicles from PATCH.DAT) ride on in play.
+//  when left elsewhere and nobody is near, never removed beside a player) - the same code the airport
+//  planes (Pegasus / ThunderRoc, new vehicles from PATCH.DAT) use.
 //  The stands go into the [sites] slots after the life-spot cars (config.h); they are NOT gated by
 //  [spots] cars (sites.h uses cfg.diy_first).
 //  Heading convention (dino_model.h / sites_model.h): 0 = +z, 90 = +x; facing (sin h, 0, cos h); the

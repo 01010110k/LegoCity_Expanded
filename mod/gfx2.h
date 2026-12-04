@@ -1,5 +1,5 @@
 // =============================================================================================
-//  gfx2.h - the second graphics pass: the engine side (2026-11-19, Notes\57 section 9+).
+//  gfx2.h - the second graphics pass: the engine side.
 //  gfx2_model.h holds every decision (pure, test\gfx2_harness.cpp).
 //
 //  WHERE IT WORKS [P disasm, exe TimeDateStamp 0x591B08C3]

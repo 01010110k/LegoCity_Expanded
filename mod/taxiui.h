@@ -1,5 +1,5 @@
 // ============================================================================
-//  taxiui.h - the Frantic Fares HUD overlay, the game side (taxi7, 2026-11-27, Notes 79 section 7).
+//  taxiui.h - the Frantic Fares HUD overlay, the game side (taxi7).
 //
 //  The cut minigame's own HUD art (gui\textures\taxiui\: the FARE / TOTAL meter, destination banners, "PRESS [LB]
 //  TO PLAY", "GET BACK IN THE TAXI!", the title) still ships, but the exe code that drew it (the legacy mission

@@ -1,10 +1,10 @@
 // =============================================================================================
-//  fleet_model.h - [fleet1] boats as single boats with their own business (2026-11-29, Notes 97).
+//  fleet_model.h - [fleet1] boats as single boats with their own business.
 //  Pure (no engine calls): every decision fleet.h makes, so test\fleet_harness.cpp can run them.
 //
-//  What replaces the lane traffic (Notes 56 section 8: every stock traffic boat is put on the boat lane
-//  nearest the camera, 20..80 u away, mostly AHEAD of it, and follows that lane - the conveyor belt, and
-//  the pop-ins):
+//  What replaces the lane traffic (every stock traffic boat is put on the boat lane
+//  nearest the camera, 20..80 u away, mostly AHEAD of it, and follows that lane: a procession of boats
+//  that pop in close to the camera):
 //    * the water map (fleet_map.h, generated from the city's collision by World\fleet): 4 u cells, sea or
 //      not; the clearance of each sea cell (u to the nearest land cell) is rebuilt here at load;
 //    * each boat is an agent with a behaviour - cruise between places (docks, shore spots, beaches, the
@@ -45,7 +45,7 @@ struct Params
     int   max_boats   = 10;       // in all (1 .. 16)
     int   per_area    = 5;        // round one player, at the most
     float density     = 10.0f;    // boats per 100,000 u2 of sea within area_radius of a player (then capped by per_area)
-    float area_radius = 130.0f;   // u: "round a player" - inside the far view (fleet2: 280 put every boat out of sight)
+    float area_radius = 130.0f;   // u: "round a player" - inside the far view (280 puts every boat out of sight)
     int   min_area    = 2;        // at least this many round a player with any real water near (>= 8,000 u2)
     float spawn_min   = 55.0f;    // u from every player (out of every view) - inside the streamed / drawn radius
     float spawn_max   = 110.0f;
@@ -431,8 +431,8 @@ static bool PickGoal(const Grid& g, Rng& rng, int beh, float x, float z, const P
     }
 }
 
-// ---- no two boats on one line (fleet4) ----------------------------------------------------------------
-// The places are sparse: two boats near each other picked the same one and ran the same straight leg - a file.
+// ---- no two boats on one line ----------------------------------------------------------------
+// The places are sparse: two boats near each other would pick the same one and run the same straight leg - a file.
 // So a goal near another boat's goal (or where another boat is) is refused, every goal is moved off its place by
 // a random few u, and the middle waypoints of a leg are nudged sideways (each nudge kept in sight of its neighbours).
 static bool GoalTaken(float gx, float gz, const float (*others)[2], int n, float r)
@@ -528,8 +528,8 @@ static inline bool MayRemove(float dMin, float hiddenFor, bool inView, bool ridd
 }
 
 // ---- right of way ---------------------------------------------------------------------------------
-// The right of a heading (hx, hz): the world is left-handed in plan (a viewer facing +z has +x on his right,
-// Notes 56 section 3 [I]), so right = (hz, -hx). A mirrored guess would only swap which of two boats yields.
+// The right of a heading (hx, hz): the world is left-handed in plan (a viewer facing +z has +x on his right
+// [I]), so right = (hz, -hx). A mirrored guess would only swap which of two boats yields.
 static inline void Right(float hx, float hz, float& rx, float& rz) { rx = hz; rz = -hx; }
 
 // Self at (x, z) heading (hx, hz) (unit) at speed v; the other at (ox, oz) moving (ovx, ovz). Within

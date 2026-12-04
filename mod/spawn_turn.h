@@ -5,7 +5,7 @@
 //  PMThunk moves the turn on once per update (sitem::NextTurn, round the ones that are running),
 //  and a spawner whose turn it is not answers its model "still streaming - again next tick"
 //  without calling the game at all (no call, no preload taken, nothing to give back).
-//  g_turn < 0 = not arbitrated (nothing set it): everyone may call, as before this file.
+//  g_turn < 0 = not arbitrated (nothing set it): everyone may call.
 // =============================================================================================
 #pragma once
 #include "sites_model.h"

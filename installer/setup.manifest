@@ -11,7 +11,7 @@
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>
-        <!-- No admin by default: Steam's library folder is normally writable by the user. Setup asks for
+        <!-- No admin by default: Steam's library folder is normally writable without admin rights. Setup asks for
              elevation itself (runas) only when the game folder turns out not to be writable. -->
         <requestedExecutionLevel level="asInvoker" uiAccess="false"/>
       </requestedPrivileges>

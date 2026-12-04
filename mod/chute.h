@@ -1,5 +1,5 @@
 // =============================================================================================
-//  chute.h - a parachute on demand after bailing out of a helicopter (Notes\29).
+//  chute.h - a parachute on demand after bailing out of a helicopter.
 //
 //  The game's skydive is one character add-on, SkyDiveAddon, that exists only while skydiving;
 //  its chute (add-on state 9) is opened only by the script action DeployParachute, which the
@@ -49,7 +49,7 @@ static State g_p2 = {};                 // player 2's (lcudrive.cpp SwapCtx)
 static void SwapP2() { const State t = g; g = g_p2; g_p2 = t; }
 
 // The chute's sink rate lives in the active settings record (state 9 block, max_fall_speed:
-// block + 9 * 0x28 + 0x08, Notes\29 §3) and is read every frame; set for our chute only, put back after.
+// block + 9 * 0x28 + 0x08) and is read every frame; set for our chute only, put back after.
 static float* g_fallField = nullptr;
 static float  g_fallOrig = 0.0f;
 
@@ -122,7 +122,7 @@ static bool OpenChute(uint8_t* ch, const Config& cfg)
             g_fallField = reinterpret_cast<float*>(set + 9 * 0x28 + 0x08);
             g_fallOrig = *g_fallField;
             if (IsFin(g_fallOrig) && g_fallOrig > 0.0f && g_fallOrig < 50.0f) *g_fallField = cfg.heli_chute_fall;
-            else g_fallField = nullptr;                              // not what Notes\29 describes: leave it
+            else g_fallField = nullptr;                              // not the expected field: leave it
         }
     }
     g.slot24 = At<uint16_t>(ch, 0x71A);                              // anim slot 0x24 (never restored by the game)

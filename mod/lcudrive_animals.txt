@@ -1,11 +1,11 @@
-# lcudrive animals (round 3, 2026-11-19; Notes 64-animals.md, animals_model.h). Re-read with the ini (Ctrl+Alt+R / the menu).
+# lcudrive animals (format and rules: animals_model.h). Re-read with the ini (Ctrl+Alt+R / the menu).
 # herd, <name>, <class>, <type>, <count>, <x>, <y>, <z>, <radius>, <behaviour>
 # class: Creature | RideableCreature (AITypes.txt).  Types: Rabbit Frog Bear Owl Crow Bat Cow Goat Chicken Duck Seagull Pigeon
 #        Crab Cat Dog Canary | Pig Horse Horse_Brown.  A type the game has no AITypes line for (Stag, Squirrel, Badger) is skipped.
 # behaviour: graze graze_shy dash peck scuttle hop_shore idle_paddock swim_lake perch_flyoff perch_night wander_night sleep_wake_flee
 # y = the ground the herd stands on (swim_lake: the water level).
 
-# --- the Wilds (World/wilds/out/wilds_animals.txt, Notes 60 section 6). Deer, squirrels and the badger have no AITypes line: left out.
+# --- the Wilds (World/wilds/out/wilds_animals.txt). Deer, squirrels and the badger have no AITypes line: left out.
 herd, Kingswood rabbits, Creature, Rabbit, 4, -430.0, 32.16, 400.0, 14, graze
 herd, Rivermouth gulls, Creature, Seagull, 5, -562.0, 1.43, 368.0, 8, perch_flyoff
 herd, Rivermouth crabs, Creature, Crab, 3, -570.0, -0.60, 362.0, 5, scuttle
@@ -40,7 +40,7 @@ herd, Brick Beach crabs, Creature, Crab, 3, 527.0, 1.18, -141.5, 5, scuttle
 herd, Seaport quay gulls, Creature, Seagull, 4, 401.0, 1.25, -97.0, 3, perch_flyoff
 herd, Atlas Marina gulls, Creature, Seagull, 4, 406.0, 1.25, -132.0, 6, perch_flyoff
 herd, Harbour square pigeons, Creature, Pigeon, 6, 408.0, 2.04, -75.0, 7, perch_flyoff
-# Highmoor Farm (wildsfix1, 2026-11-19)
+# --- Highmoor Farm
 herd, Highmoor Farm cows, Creature, Cow, 4, -518.0, 13.78, 777.5, 5, idle_paddock
 herd, Highmoor Farm pigs, RideableCreature, Pig, 3, -527.5, 13.83, 779.0, 2.5, graze
 herd, Highmoor Farm chickens, Creature, Chicken, 5, -512.0, 13.87, 791.0, 4, peck
@@ -61,7 +61,7 @@ herd, Sawyers Rest horse, RideableCreature, Horse_Brown, 1, -475.0, 29.16, 666.5
 herd, Eastwood Haven gulls, Creature, Seagull, 4, -81.0, 6.20, 658.5, 2.0, perch_flyoff
 herd, Eastwood Haven cat, Creature, Cat, 1, -92.3, 6.20, 651.9, 1.5, graze
 herd, Eastwood Haven crabs, Creature, Crab, 2, -80.7, 6.20, 651.7, 1.0, scuttle
-# --- the West Docks (World/docks/love1, Notes 73)
+# --- the West Docks (World/docks/love1)
 herd, West Docks pier gulls, Creature, Seagull, 5, -782.7, 1.09, 209.0, 2.0, perch_flyoff
 herd, West Docks long pier gulls, Creature, Seagull, 4, -826.5, 1.04, 240.5, 2.5, perch_flyoff
 herd, West Docks shore gulls, Creature, Seagull, 3, -800.5, 1.17, 277.0, 3.0, perch_flyoff
@@ -79,7 +79,7 @@ herd, Ruin crows, Creature, Crow, 3, -384.0, 11.76, -154.0, 4, perch_flyoff
 herd, Campsite dog, Creature, Dog, 1, -294.0, 10.75, -233.0, 4, wander_night
 herd, Keeper's chickens, Creature, Chicken, 3, -298.7, 10.11, -260.1, 2, peck
 
-# --- summit1 beauty1 (2026-11-30, Notes 101): Frostcap Peak and the new north / west coast (World/summit/life_summit.py)
+# --- summit1: Frostcap Peak and the new north / west coast (World/summit/life_summit.py)
 herd, Frostcap goats, Creature, Goat, 4, -851.0, 98.30, 901.5, 14.0, graze
 herd, Frostcap high goats, Creature, Goat, 3, -981.0, 107.93, 996.5, 12.0, graze_shy
 herd, Frostcap rabbits, Creature, Rabbit, 4, -711.0, 20.65, 978.0, 12.0, graze

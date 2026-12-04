@@ -1,5 +1,5 @@
 // =============================================================================================
-//  waypts.h - [waypts1] map waypoints on the mod's land (Notes 81). Needs (before it): Log,
+//  waypts.h - [waypts1] map waypoints on the mod's land. Needs (before it): Log,
 //  g_inFlight, g_unhooked, hooks.h (CallPatch / ApplyPatch / RemovePatch).
 //
 //  1. PLACEMENT. The map's Waypoint button (0x14025045D, every frame while the map is open) and the

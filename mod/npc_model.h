@@ -1,5 +1,5 @@
 // =============================================================================================
-//  npc_model.h - the NPC behaviour overhaul's decisions (World\npc\DESIGN.md §2-§3, Notes\62).
+//  npc_model.h - the NPC behaviour overhaul's decisions.
 //  PURE: positions, flags and times in; who does what, where and when out. npc_harness.cpp runs it.
 //
 //    Clock / Rhythm   the hour from the sun's phase; how busy and how hurried the street is
@@ -18,9 +18,9 @@
 //    Memory           grudges (someone you bumped glares for a while, then forgives) and city
 //                     gossip (a police chase is talked about for the next minutes).
 //
-//  Everything it orders is one of the verbs life.h / spots.h already use in game (Notes 40b §8,
-//  Notes 51 §2.3): goto a position or character, face, timed / looping anim, native talk, wander,
-//  flee / panic broadcast. Feasibility per activity: DESIGN.md §2 and kActDef below.
+//  Everything it orders is one of the verbs life.h / spots.h already use in game:
+//  goto a position or character, face, timed / looping anim, native talk, wander,
+//  flee / panic broadcast. Feasibility per activity: kActDef below.
 // =============================================================================================
 #pragma once
 #include <cstdint>
@@ -161,7 +161,7 @@ enum Route : uint8_t
     R_LIFE,      // an existing life.h scene, re-weighted and voiced (verbs proven in game)
     R_NEW,       // new, built from the same proven verbs (goto / face / anim / talk / wander)
     R_SPOTS,     // at spots.h points (the new places, and any place a data line gives)
-    R_NO,        // infeasible now: the reason is in DESIGN.md §2.4
+    R_NO,        // not feasible with the known engine functions
 };
 static const char* const kRouteName[5] = { "stock", "life", "new", "spots", "infeasible" };
 

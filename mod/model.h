@@ -7,9 +7,9 @@
 //
 //      UpdateSteering  0x1404E0E50 -> FrameUpdate() + our steering rack
 //      SpinDonut       0x1404E1350 -> skipped (it writes yaw directly and rewrites rear grip)
-//      VehicleDrag     0x1404AC080 -> skipped (stock drag is LINEAR, -0.375*v: the syrup)
+//      VehicleDrag     0x1404AC080 -> skipped (stock drag is LINEAR, -0.375*v)
 //      WheelConstraint 0x1404DB720 -> WheelConstraint(): our tyre + drivetrain, written into
-//                                     the wheel's ContactJoint (semantics: Notes\20)
+//                                     the wheel's ContactJoint
 //
 //  ContactJoint rows as the solver uses them (forces in engine units = mass * u/s^2):
 //      lateral : target 0, force in [-latCap, +latCap], softness s -> force ~ 8 * v_slip / s
@@ -20,7 +20,7 @@
 //  change (yaw inertia, angular damping) are saved on entry and restored on exit/disable.
 // =============================================================================================
 #pragma once
-#include "offroad_model.h"              // [offroad1] loose ground: off-road vehicles keep their grip (Notes 116)
+#include "offroad_model.h"              // [offroad1] loose ground: off-road vehicles keep their grip
 
 namespace mdl {
 
@@ -236,7 +236,7 @@ struct CarState
     float     load[kMaxWheels];
     float     loadAvg, frontAvg, rearAvg;
     bool      slide[kMaxWheels];
-    uint8_t   skid[kMaxWheels];       // this frame's honest "tyre is skidding" (marks, squeal, smoke)
+    uint8_t   skid[kMaxWheels];       // this frame's real "tyre is skidding" (marks, squeal, smoke)
     float     tLatCap[kMaxWheels], tLongF[kMaxWheels], tN[kMaxWheels], tVLat[kMaxWheels], tVisc[kMaxWheels];
     // the body fields we change, and must give back
     float     angDampOrig, invIyOrig;
@@ -271,7 +271,7 @@ static CarSnap  g_snap;
 static bool     g_snapOk = false;
 static char     g_modelName[64] = {};
 
-// Player 2's car (2026-11-11: player 2's car gets the same model, and so the same speed). The model is written
+// Player 2's car (it gets the same model, and so the same speed). The model is written
 // around ONE car: g_car / g_snap / g_snapOk / g_modelName. Rather than index every use, player 2's copies
 // are parked here and swapped in for the length of that car's own Update (lcudrive.cpp CarThunk), then
 // swapped back out. Player 1's path never swaps, so it runs exactly as before.
@@ -521,7 +521,7 @@ static float FrameUpdate(void* veh, const Config& cfg)
     // ---- pedals: the forward key / back key mean drive or brake by direction of travel ----
     // The game puts the pedal that OPPOSES the motion into the brake field: the brake key while
     // rolling forward, but the ACCELERATOR while rolling backwards - until its own drivetrain sees
-    // the car stop. Read as "back key" that reverses forever (telemetry 2026-10-23: -6 u/s held,
+    // the car stop. Read as "back key" that reverses forever (telemetry: -6 u/s held,
     // brake field = 1, accelerator down). So a brake field that lights up while we are reversing
     // is latched as the accelerator until it is released: it brakes to a stop, then pulls away.
     float fwdKey = Clampf(s.inThrottle, 0.0f, 1.0f);
@@ -542,8 +542,8 @@ static float FrameUpdate(void* veh, const Config& cfg)
                          fwdKey > 0.3f && brakeHeld > 0.3f && s.vFwd > 2.0f;
     // the brake with the steering wound on at speed: a drift entry - the rear lets go, the way the
     // game's own power slide does - instead of a straight-line stop; braking with the wheel near
-    // straight still brakes. Held until the brake comes up. (2026-10-24, real brakes and power 0.75:
-    // cars were almost impossible to drift, they just came to a stop)
+    // straight still brakes. Held until the brake comes up. (Without it, with real brakes and power 0.75,
+    // cars could hardly drift: they came to a stop.)
     // Only the brake that arrives in the handbrake field (the game's power-slide button); a real
     // service brake (+0x14: the park brake, the other control scheme) always brakes.
     {
@@ -582,8 +582,8 @@ static float FrameUpdate(void* veh, const Config& cfg)
         c.driftBeta = beta;
         c.driftOn = cfg.drift > 0.0f && !c.reversing && s.speed > 3.0f && beta > 8.0f && c.thr > 0.2f;
         // in a drift, or a power slide on the two pedals, the engine has its full power back:
-        // [feel] power below 1 is for straight-line pace; without this a slide bled speed until
-        // the car stopped (2026-10-24, seen at power 0.75)
+        // [feel] power below 1 is for straight-line pace; without this a slide bleeds speed until
+        // the car stops (at power 0.75)
         const float full = 1.0f / Clampf(cfg.power, 0.5f, 1.0f);
         c.driftPow = MoveToward(c.driftPow, (c.driftOn || c.pedalHb) ? full : 1.0f, dt * 2.0f);
     }
@@ -796,7 +796,7 @@ static void WheelConstraint(void* wheel, const Config& cfg)
                 const float g = At<float>(sf2, 0x28);
                 if (IsFin(g) && g > 0.0f)
                 {
-                    // [offroad1] loose ground gives back a share of the grip it takes (offroad_model.h, Notes 116)
+                    // [offroad1] loose ground gives back a share of the grip it takes (offroad_model.h)
                     const offr::Params& orp = offr::Cur();
                     loose = offr::IsLoose(orp, g, sid);
                     const float ge = offr::SurfaceGrip(orp, g, sid, c.offroad);
@@ -920,12 +920,12 @@ static void WheelConstraint(void* wheel, const Config& cfg)
     c.tVisc[i] = visc;
     // The game decides skid marks / squeal / smoke per wheel from ITS spin rate (still the stock
     // drivetrain's, capped at the stock top speed) against the ground speed - so past the stock car's
-    // speed every tyre "skidded" (Notes\36). Ours: really sliding sideways, spinning under power, or
+    // speed every tyre "skidded". Ours: really sliding sideways, spinning under power, or
     // the handbrake dragging a rolling rear tyre. Written over the game's byte after Update.
     c.skid[i] = (c.slide[i] && std::fabs(vLat) > 1.0f) || spinning || (hb && std::fabs(vLong) > 1.5f) ? 1 : 0;
 }
 
-// After the car's whole Update (every consumer of the byte runs later in the frame, Notes\36 §4).
+// After the car's whole Update (every consumer of the byte runs later in the frame).
 static void WriteSkid()
 {
     const CarSnap& s = g_snap;

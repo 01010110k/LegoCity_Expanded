@@ -1,5 +1,5 @@
 // =============================================================================================
-//  fourp_model.h - [four1] the four-player probe (stage M0, Notes 75): every decision, no engine access.
+//  fourp_model.h - [four1] the four-player probe (stage M0): every decision, no engine access.
 //  fourp.h reads the engine and calls in here; test\fourp_harness.cpp runs all of it against fake memory.
 //
 //  1. Sig / Watch: a small "signature" of the multi-player state (player count, which g_players slots are
@@ -134,7 +134,7 @@ static inline int ClampPorts(int v) { return v == 4 ? 4 : 2; }   // only 2 and 4
 // and 2 both hold their ports (ports 0 and 1 enabled), so player 1's pad can never be taken before the game gives it
 // port 0;
 // BACK alone held kLeaveHold s on the pad in port 2 gives port 2 back (View + Menu together is a Windows / Steam chord). Claim-device index = XInput index
-// (devices 0..3; seen so in the two play logs of 2026-11-27).
+// (devices 0..3).
 static const double kJoinHold = 0.0, kLeaveHold = 2.0, kJoinGap = 3.0;   // a tap joins (only a pad no port holds can)
 enum JoinAct : int { kJoinNone = 0, kJoinAssign = 1, kJoinRelease = 2 };
 
@@ -402,13 +402,13 @@ static const G2Mode kG2Mode[kG2Modes] = {
     { "GAME_2 over the whole split target, whole texture in the quarter",    { 0, 0, 1, 1 }, { 0, 0, 1, 1 },             0xB00u, 0.75f, 0.75f, 0.5f, 0.5f, 0 },
     { "GAME_2 follows the guest (mode 1 + the camera moved by guest - player 1)", { 0, 0, 1, 1 }, { 0.5f, 0.5f, 0.5f, 0.5f }, 0xB00u, 0.75f, 0.75f, 0.5f, 0.5f, 1 },
     { "GAME_2 full size, projection window (-1, -1, 2, 2) puts the view in the bottom-right quarter", { -1.0f, -1.0f, 2.0f, 2.0f }, { 0, 0, 1, 1 }, 0xB00u, 0.75f, 0.75f, 0.5f, 0.5f, 1 },
-    // the three-player layout's player 3 (route B, Notes 75 section 37): no composite; the clear without its colour
+    // the three-player layout's player 3 (route B): no composite; the clear without its colour
     // bit (bit meanings unknown: 0xB00 is the split views' own; these two are the guesses to try)
     { "three players: player 3 in the bottom-right quarter of the screen (default target, L mask, clear 0xA00)", { -1.0f, -1.0f, 2.0f, 2.0f }, { 0, 0, 1, 1 }, 0xA00u, 0, 0, 0, 0, 0, true, true, true, 3 },
     { "three players: player 3 in the bottom-right quarter of the screen (default target, L mask, clear 0x200)", { -1.0f, -1.0f, 2.0f, 2.0f }, { 0, 0, 1, 1 }, 0x200u, 0, 0, 0, 0, 0, true, true, true, 3 },
     { "four players: player 3 in the bottom-left quarter of the screen (default target, L mask, clear 0xA00)", { 0.0f, -1.0f, 2.0f, 2.0f }, { 0, 0, 1, 1 }, 0xA00u, 0, 0, 0, 0, 0, true, true, true, 2 },
-    // cut 32, the three-player layout's player 3 through the shared split target (an explicit target, like modes 1 - 5,
-    // the ones seen composing on 2026-11-27): the window shrinks the frustum into a bottom-right inset, rect 2 keeps the
+    // the three-player layout's player 3 through the shared split target (an explicit target, like modes 1 - 5,
+    // which composite correctly): the window shrinks the frustum into a bottom-right inset, rect 2 keeps the
     // view's writes to that inset (mode 1's rect 2), the L mask keeps its world out of player 1's part, the divider hook
     // draws the inset from the shared target. The numbers here are the inset at size 0.5; InsetGeom gives any size.
     { "three players: player 3 in a bottom-right inset through the shared split target (explicit target, rect 2, L mask, quad)", { -1.0f, -1.0f, 2.0f, 2.0f }, { 0.5f, 0.5f, 0.5f, 0.5f }, 0xB00u, 0.75f, 0.75f, 0.5f, 0.5f, 1, false, true, true, 3 },
@@ -437,7 +437,7 @@ static inline void MaskAllButBR(float x0, float y0, float out[kLMaskPoints][2])
     for (int i = 0; i < kLMaskPoints; ++i) { out[i][0] = p[i][0]; out[i][1] = p[i][1]; }
 }
 
-// ---- the layout owned at draw time (Notes 75, cut 31) ----------------------------------------
+// ---- the layout owned at draw time ----------------------------------------
 // Right before the frame's render views are drawn, each mod view is compared with what its level view says it should be:
 // not Begun this frame, or Begun with other rects (the engine's own Begin of the same render view came last), is put
 // back with one Begin of the engine's own (the extra list's call). Counted per report.
@@ -488,8 +488,8 @@ static const int kG2FollowGuest = 4;      // the mode whose camera follows the g
 // ---- the guest test ([fourp] guest_test = 1): a third character the engine drives (stage M3, step 1) -------
 // Ctrl+Alt+8 steps: none -> spawn (beside player 1, an AI character for now) -> human (party slot 2: the engine reads
 // its moves from framework pad 2, which pad 3 feeds once it holds port 2) -> back to AI (slot cleared, the character
-// KEPT) -> human again ... The guest is never removed by the mod: removing it and spawning again crashed 9 s later in
-// the script interpreter (02:59-03:00, the new guest at the freed one's address). A press while spawning gives up.
+// KEPT) -> human again ... The guest is never removed by the mod: removing it and spawning again crashes ~9 s later in
+// the script interpreter (the new guest gets the freed one's address). A press while spawning gives up.
 enum GuestStep : int { kGuestNone = 0, kGuestSpawning = 1, kGuestAi = 2, kGuestHuman = 3 };
 static const double kGuestSpawnTimeout = 10.0;
 
@@ -529,8 +529,8 @@ static inline void HudFrame(HudState& s, int layout, int follow3, bool hidden, f
 // The hearts / studs row under each badge (IniParams 26, with its own sentinel 26.w so an overlay without the row and
 // a DLL without it each leave the other alone): 26.x packs both guests' hearts, 26.y / 26.z hold the shared stud total
 // as two exact halves (total = 26.y * 100000 + 26.z; a float holds whole numbers up to 2^24 exactly).
-static const float kHudSentinel2 = 41927.625f;       // 26.w, set by guesthud_fx.ini (cut 30)
-// twelve digits on screen (cut 31: ten showed a 61,228,468,870 bank as 9999999999); the upper half stays < 2^24, exact
+static const float kHudSentinel2 = 41927.625f;       // 26.w, set by guesthud_fx.ini
+// twelve digits on screen (ten would show a 61,228,468,870 bank as 9999999999); the upper half stays < 2^24, exact
 static const uint64_t kStudSplit = 100000ull, kStudShowMax = 999999999999ull;
 // A guest's hearts as shown: max clamped to 0..15, hp to 0..max; not a player -> (0, 0) = no row.
 static inline void HeartsShown(bool player, int hp, int mx, int& outHp, int& outMax)
@@ -581,7 +581,7 @@ static inline HeartEvent HeartStep(int was, int now)
 static const float kCamDist = 6.5f, kCamHeight = 1.2f, kCamYawRate = 2.6f, kCamPitchRate = 1.4f;
 static const float kCamPitchMin = -1.1f, kCamPitchMax = 0.25f, kCamPitch0 = -0.30f;
 struct OrbitCam { float yaw = 0, pitch = kCamPitch0; bool init = false; double at = 0;
-                  float px = 0, pz = 0, idle = 0; bool have = false; };       // cut 33: the follow (last position, s since the stick moved)
+                  float px = 0, pz = 0, idle = 0; bool have = false; };       // the follow (last position, s since the stick moved)
 // the stick (-1..1, x right, y up) over dt seconds
 static inline void OrbitStep(OrbitCam& c, float sx, float sy, float dt)
 {
@@ -591,7 +591,7 @@ static inline void OrbitStep(OrbitCam& c, float sx, float sy, float dt)
     c.pitch -= sy * kCamPitchRate * dt;
     if (c.pitch < kCamPitchMin) c.pitch = kCamPitchMin; else if (c.pitch > kCamPitchMax) c.pitch = kCamPitchMax;
 }
-// cut 33, the follow: while the character moves (faster than kFollowSpeed) and the right stick has been still for
+// The follow: while the character moves (faster than kFollowSpeed) and the right stick has been still for
 // kFollowIdle s, the yaw eases towards the direction of travel - the camera swings round behind the character as the
 // game's own does; standing still or turning the stick leaves it where the player put it. A jump of more than
 // kFollowJump u in one step (teleport, respawn) only restarts it.
@@ -657,8 +657,8 @@ static inline bool AutoDone(int want, GuestStep s)
 
 // The guests' shoulder buttons and stick clicks are taken out of their input. 0x1406D0FC0 names the game's button mask
 // words: 0x141174CE8 = 0x40 "LeftBumper", 0x141174CF4 = 0x80 "RightBumper", 0x141174CF0 = 0x400 "LeftAnalog",
-// 0x141174CFC = 0x800 "RightAnalog". RB drives the disguise switch (the tagging trigger "NewTagR1"; RB on pad 3 hung the
-// game, 04:00, loop not found); R3 (0x1402B7BAC, DropPointCheatAddon) opens the wheel of HUD slot 0x140252EC0 - 0 for
+// 0x141174CFC = 0x800 "RightAnalog". RB drives the disguise switch (the tagging trigger "NewTagR1"; RB on pad 3 hangs the
+// game, cause not found); R3 (0x1402B7BAC, DropPointCheatAddon) opens the wheel of HUD slot 0x140252EC0 - 0 for
 // any slot >= 2, i.e. player 1's. Any mask word other than its stock value -> nothing is taken out.
 static const uint32_t kLbStock = 0x40, kRbStock = 0x80, kL3Stock = 0x400, kR3Stock = 0x800;
 static inline uint32_t ShoulderMask(uint32_t lb, uint32_t rb, uint32_t l3, uint32_t r3, bool allow)
@@ -701,7 +701,7 @@ static bool RttiName(Rd rd, uint64_t base, uint64_t imageSize, uint64_t vtable, 
     return n > 0;
 }
 
-// ---- cut 32: a guest's disguise pick, the per-frame draw trace, guests as streaming points, the leash --------
+// ---- a guest's disguise pick, the per-frame draw trace, guests as streaming points, the leash --------
 // The stock toggle run for a guest with player 1's slot borrowed (fourp.h Hook_Toggle). [P] the picker 0x1400C9480
 // writes its pick into toggler+0xE8+slot*4 (8 = none) and, when the swap goes through, the character-changed handler
 // 0x1400492B0 copies it into the disguise manager's current-category word (+0x140+slot*4) and puts the toggler's word

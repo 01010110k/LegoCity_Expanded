@@ -1,5 +1,5 @@
 // =============================================================================================
-//  planefx_model.h - what the aeroplanes sound and look like (planefx1, Notes\105). Pure: no engine,
+//  planefx_model.h - what the aeroplanes sound and look like (planefx1). Pure: no engine,
 //  no Windows; test\planefx_harness.cpp runs all of it. The engine side is planefx.h.
 //
 //  IN    airplane.h's Post publishes one PlaneIn per flown plane and frame (pfxm::Put): where it is,
@@ -51,7 +51,7 @@ struct Params
     // speed streaks
     int   streaks = 1;
     float streak_on = 0.86f, streak_alpha = 0.30f;          // share of the top speed where they start
-    int   flip_y = 0;               // 1 = draw the trails mirrored top to bottom (MERGE.md: only if they come out upside down)
+    int   flip_y = 0;               // 1 = draw the trails mirrored top to bottom (only if they come out upside down)
     int   log = 1;
     float tip[3][3] = {};           // tip_<model> = x, y, z (vehicle space); x <= 0 = the table's
 };

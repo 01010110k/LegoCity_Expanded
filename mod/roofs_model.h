@@ -1,6 +1,6 @@
 // =============================================================================================
-//  roofs_model.h - [rooftops1] the rooftop venues' logic, no engine in it (Notes 108; harness
-//  staging\rooftops1\test\roofs_harness.cpp).
+//  roofs_model.h - [rooftops1] the rooftop venues' logic, no engine in it (unit-tested
+//  offline).
 //    FindVenue   the venue whose box AND height band hold a point (a roof is a place only up there:
 //                the street under it keeps its own name)
 //    Step        per player, per tick: the entry banner (once on arrival, again after `repeat` s away)

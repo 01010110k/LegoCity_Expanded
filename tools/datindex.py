@@ -1,4 +1,4 @@
-"""datindex.py - read-only index listing of any GAME*.DAT / PATCH.DAT (Notes\70-release.md).
+"""datindex.py - read-only index listing of any GAME*.DAT / PATCH.DAT.
 entries(path) -> {engine path (lower): dict(off, stored, raw, pm, md5_raw, md5_stored)}"""
 import os, sys, struct
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))

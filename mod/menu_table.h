@@ -20,7 +20,7 @@ struct Item
 {
     const char* id; int section;          // -1 = the root page
     Kind kind; Field field;
-    unsigned cfgOff; unsigned short cfgSize;     // [11-24] offset is 32-bit: Config grew past 64 KB (spots data) and 16 bits wrapped;
+    unsigned cfgOff; unsigned short cfgSize;     // offset is 32-bit: Config is larger than 64 KB (spots data), 16 bits would wrap
     unsigned ini2Off;                   //
     Key key; Key also[2];               // also: written with the same value (a choice's ini2 for also[0])
     float lo, hi, step; Fmt fmt;

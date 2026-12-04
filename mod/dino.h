@@ -1,6 +1,6 @@
 // =============================================================================================
-//  dino.h - the rideable T-Rex, waiting at the airport (2026-11-15). Its decisions are in
-//  dino_model.h so the harness can run them; this is the engine side.
+//  dino.h - the rideable T-Rex, waiting at the airport. Its decisions are in
+//  dino_model.h (unit-tested); this is the engine side.
 //
 //  The goal: the rideable T-Rex of the Museum mission - ridden through the city there, never
 //  available afterwards - stands at the airport in free roam; two of them, side by side, one for
@@ -57,10 +57,10 @@
 //    [P] SetInvulnerable 0x1407991E0 = status flag 0x59 through 0x14066F6C0(ch, id, on, &layer0).
 //    [P] script hold: 0x140668020 (ch+0x424 += 1, list 0x141C74920); its release 0x14066E190; the
 //        manager's own removal of a character 0x14066E420 (flag 0xC set, kill type 3).
-//    [U] driving any of it from the DLL instead of a script job (Notes\32 3.1): the spawner takes
-//        no script context, only the level, so nothing in it needs one [P] - but it was never run.
+//    [U] driving any of it from the DLL instead of a script job: the spawner takes
+//        no script context, only the level, so nothing in it needs one [P] - not confirmed in game.
 //
-//  A second group of stands (2026-11-15, Notes\46 §2 item 4, the cut Pteranodon): [dino] model2 /
+//  A second group of stands (the cut Pteranodon): [dino] model2 /
 //  count2 / x2 / y2 / z2 / step_x2 / step_z2 / heading2 put another RideableCreature type on its own
 //  stands, with the same rules (near / far / leave / invulnerable are shared). Default: two
 //  Pteranodons on the north rim of Port Atlas's lookout terrace, beside the leaning tower, facing the
@@ -73,8 +73,8 @@
 //  What does NOT ship: an AITypes.txt entry (no type: Resolve fails, logged, 10 min cool-down - the
 //  stands simply stay empty), and the character .txt every rideable creature has (can_take_over,
 //  ride_locator, rider / move actions; novelty_behemoth.txt, horse.txt) [P]. No string in the exe
-//  names it [P strs.py]. Both come from a PATCH.DAT contributor (the lines are in Notes\46 /
-//  the cut-content report). Flight: nothing shipped makes it fly - its own set is one glide loop,
+//  names it [P strs.py]. Both come from a PATCH.DAT contributor.
+//  Flight: nothing shipped makes it fly - its own set is one glide loop,
 //  the rider's is "Fly"/"Idle", and no code or data gives it lift [P]; restored, it is ridden on the
 //  ground like the T-Rex, gliding on its feet [I] - ptero.h makes it fly ([pteranodon]). Whether its
 //  ride locator 0 seats the rider [U].

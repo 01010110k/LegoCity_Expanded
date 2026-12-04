@@ -1,7 +1,7 @@
 // =============================================================================================
 //  plane.h - the engine side of the fixed-wing planes (the model is plane_model.h).
 //
-//  The 2026-11-13 goal: flyable aeroplanes - the game has no aeroplane mechanics or physics, only
+//  The goal: flyable aeroplanes - the game has no aeroplane mechanics or physics, only
 //  helicopters. The game's planes - AIRCRAFT_CLOUD, _HERA, _JUPITER, _UFO (the Extras cheats: Cloud
 //  MBRZHV, Hera NGQCTT, Jupiter YJMSJN, UFO NZZJNN; called in at a helipad) - are Hover-class
 //  vehicles with the helicopter's pilot user data (HoveringAircraft), so the game flies them as
@@ -12,7 +12,7 @@
 //  pad, the crash-mat bail-out, lcudrive's exit-anywhere and parachute), free flight (no walls, no
 //  Y 35 cap), the wreck fall of an abandoned one.
 //
-//  Airframes (which preset flies which model, [plane] models picks them). Corrected 2026-11-13 from
+//  Airframes (which preset flies which model, [plane] models picks them). From
 //  the game's own icons and mesh renders: none of the four is an aeroplane, so [plane] models is
 //  empty by default and they fly as helicopters (heli.h). The real aeroplane - AIRCRAFT_ELIFANT, the
 //  airliner on its own wheels - is airplane.h.

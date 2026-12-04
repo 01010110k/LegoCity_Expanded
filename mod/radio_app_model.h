@@ -4,7 +4,7 @@
 //  items, its loudness, and what the station's plan does around it. No Windows: tested by
 //  test\radio_harness.cpp against a simulated app; driven by radio.h with radio_app.h (the OS side).
 //
-//  The rules (spec v1 section 6; R0-R9 below):
+//  The rules (R0-R9 below):
 //    - the station's own items (the DJ, IDs, ads, news) never air while the app is audible: the app
 //      is paused first - silenced if it won't pause - and never ducked under talk
 //    - the app plays during the station's music slots (radio_model.h "ext" events); a slot is held
@@ -68,7 +68,7 @@ inline bool ContainsNoCase(const std::string& hay, const char* needle)
 }
 
 // The service's own ad (Spotify Free), as far as the media controls show it. [U] how Spotify's ads
-// look in SMTC: while the radio plays Spotify every track is logged so a listener can confirm.
+// appear in SMTC; every track is logged while the radio plays Spotify, so this can be checked.
 // radio.h asks only once the app's track details have been read since it was bound (blank details
 // that were never read are not an ad), and only while it plays.
 inline bool LooksLikeAd(const std::string& aumid, const std::string& title, const std::string& artist, double durS)
@@ -84,7 +84,7 @@ inline bool EqualsNoCase(const std::string& a, const char* b)
     return a.size() == n && ContainsNoCase(a, b);
 }
 
-// Which media session the radio binds (spec v1 section 7.2), from every session's app id (in the
+// Which media session the radio binds, from every session's app id (in the
 // media controls' order) and the media keys' current one:
 //   service_app = any  -> the media keys' one
 //   auto (or empty)    -> the first whose id contains "spotify", else the media keys' one
@@ -283,7 +283,7 @@ inline AppOut AppStep(AppCtl& c, const AppIn& in)
     // ---- R8: the radio stops for good: its own volume back --------------------------------------
     // An app that played before the radio first took it is left as it is; one the radio found
     // paused, and plays now, is paused again. Never a PLAY, and never any command while the game is
-    // unfocused (the listener is in their app: hands off, I4).
+    // unfocused (the listener is in their app: hands off).
     if (in.final)
     {
         if (c.everTaken && c.phase != AP_IDLE && !c.unfocused && !c.prePlaying && in.playing) o.cmd = APP_PAUSE;
@@ -522,7 +522,7 @@ inline AppOut AppStep(AppCtl& c, const AppIn& in)
 
 // The bound app changed while the radio had one (the old app's session went away, or service_app
 // changed): the old app is paused if it still plays in the radio's hands (only with the game in
-// focus, I4), and the controller starts over - the next AppStep takes the new app (R1) with a
+// focus), and the controller starts over - the next AppStep takes the new app (R1) with a
 // prePlaying of its own. radio_app.h gives the old app's volume back once its pause has taken.
 // True: pause the old app.
 inline bool AppRebind(AppCtl& c, bool focus, bool oldPlaying)

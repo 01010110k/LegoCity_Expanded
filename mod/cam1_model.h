@@ -1,5 +1,5 @@
 // =============================================================================================
-//  cam1_model.h - [cam1] the vehicle / flight follow camera: pure logic (Notes 112). No game memory, no Windows
+//  cam1_model.h - [cam1] the vehicle / flight follow camera: pure logic. No game memory, no Windows
 //  calls except the ini reader (GetPrivateProfileStringA; inicache.h routes it in the DLL). Harness:
 //  test\cam1_harness.cpp.
 //

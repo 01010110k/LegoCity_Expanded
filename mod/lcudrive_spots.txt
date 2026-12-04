@@ -1,4 +1,4 @@
-# lcudrive life spots (Notes 51) - written by Drive\tools\make_spots.py, ground probed on PATCH.sets1.DAT (sha 0566780b604e)
+# lcudrive life spots - written by Drive\tools\make_spots.py, ground probed on PATCH.sets1.DAT (sha 0566780b604e)
 # spot, name, cast, people, x, y, z, radius  |  pt, x, y, z, act, group, look x, look z
 # car, model, x, y, z, heading, label        |  route, name, model, speed, loop  |  wp, x, y, z
 # casts: visitors families passengers workers staff picnic beach walkers
@@ -109,7 +109,7 @@ pt, -378.73, 22.17, 237.85, play, 0, -381.50, 239.00
 pt, -379.83, 21.23, 236.51, photo, 0, -381.50, 239.00
 pt, -384.27, 20.82, 237.85, look, 0, -381.50, 239.00
 pt, -384.27, 21.34, 240.15, look, 1, -381.50, 239.00
-# --- env1 (2026-11-18): people at the sets2 builds - Drive/tools/make_spots.py --sites World/env1/sites_env1.json, ground probed on PATCH.sets2.DAT
+# --- env1: people at the sets2 builds - Drive/tools/make_spots.py --sites World/env1/sites_env1.json, ground probed on PATCH.sets2.DAT
 spot, Cafe Corner, staff, 3, 541.37, 3.39, -27.50, 8.1
 pt, 538.00, 3.39, -31.40, chat, 1, 538.60, -30.60
 pt, 539.30, 3.39, -33.20, look, 1, 541.40, -27.50
@@ -227,7 +227,7 @@ wp, -375.13, 22.61, 167.84
 wp, -371.65, 22.61, 168.35
 wp, -369.54, 22.61, 171.17
 wp, -370.04, 22.61, 174.65
-# lcudrive life spots (Notes 51) - written by Drive\tools\make_spots.py, ground probed on PATCH.fresco1.DAT (sha 66613cda0784)
+# lcudrive life spots - written by Drive\tools\make_spots.py, ground probed on PATCH.fresco1.DAT (sha 66613cda0784)
 # spot, name, cast, people, x, y, z, radius  |  pt, x, y, z, act, group, look x, look z
 # car, model, x, y, z, heading, label        |  route, name, model, speed, loop  |  wp, x, y, z
 # casts: visitors families passengers workers staff picnic beach walkers
@@ -241,7 +241,7 @@ pt, 303.60, 2.03, -88.60, wait, 0, 303.60, -86.50
 pt, 304.60, 2.07, -88.55, look, 0, 330.00, -87.00
 pt, 314.50, 2.40, -88.60, wait, 0, 314.50, -86.50
 pt, 315.35, 2.43, -88.55, chat, 0, 314.50, -88.60
-# lcudrive life spots (Notes 51) - written by Drive\tools\make_spots.py, ground probed on PATCH.marina1.DAT (sha 295fd7fa80c0)
+# lcudrive life spots - written by Drive\tools\make_spots.py, ground probed on PATCH.marina1.DAT (sha 295fd7fa80c0)
 # spot, name, cast, people, x, y, z, radius  |  pt, x, y, z, act, group, look x, look z
 # car, model, x, y, z, heading, label        |  route, name, model, speed, loop  |  wp, x, y, z
 # casts: visitors families passengers workers staff picnic beach walkers
@@ -258,7 +258,7 @@ pt, 309.00, 1.34, -45.60, fish, 0, 309.00, -42.00
 pt, 312.50, 1.34, -50.00, look, 1, 311.50, -53.10
 pt, 314.00, 1.34, -54.40, fish, 0, 314.00, -58.00
 pt, 301.50, 1.34, -50.00, wait, 1, 308.00, -50.00
-# lcudrive life spots (Notes 51) - written by Drive\tools\make_spots.py, ground probed on PATCH.southwest1.DAT (sha ceb2a6452ddc)
+# lcudrive life spots - written by Drive\tools\make_spots.py, ground probed on PATCH.southwest1.DAT (sha ceb2a6452ddc)
 # spot, name, cast, people, x, y, z, radius  |  pt, x, y, z, act, group, look x, look z
 # car, model, x, y, z, heading, label        |  route, name, model, speed, loop  |  wp, x, y, z
 # casts: visitors families passengers workers staff picnic beach walkers
@@ -295,7 +295,7 @@ pt, -297.60, 9.18, -262.60, scope, 0, -200.00, -245.00
 pt, -300.60, 9.23, -262.40, photo, 1, -200.00, -245.00
 pt, -299.60, 8.88, -266.00, sit, 0, -299.00, -264.00
 
-# --- the Wilds (round3, 2026-11-19): World/wilds/out/wilds_spots.txt (Notes 60 section 6; ground probed on PATCH.wilds1.DAT,
+# --- the Wilds: World/wilds/out/wilds_spots.txt (ground probed on PATCH.wilds1.DAT,
 #     sha 0d85d7c41983), casts: rangers at the Ranger Station and the Fire Tower, anglers at the jetties / lake decks / Reed Pond
 # casts: visitors families passengers workers staff picnic beach walkers rangers anglers
 spot, Kingswood Trailhead, walkers, 3, -369.00, 27.38, 314.00, 5.0
@@ -394,7 +394,7 @@ pt, -349.70, 46.14, 795.97, look, 1, -350.00, 400.00
 pt, -353.99, 46.17, 796.51, scope, 0, -350.00, 400.00
 pt, -352.31, 46.67, 792.52, photo, 1, -350.00, 400.00
 pt, -351.22, 46.00, 797.92, look, 1, -352.00, 795.00
-# --- link1 (2026-11-24): Wilds Road cars + route (World/link/roads/out/lcudrive_roads.txt)
+# --- link1: Wilds Road cars + route (World/link/roads/out/lcudrive_roads.txt)
 car, SportsCars_Scout, -349.39, 44.68, 651.17, 248, Lookout Ridge Car Park
 car, SaloonCars_Jalopy, -336.72, 42.53, 635.90, 211, Lookout Ridge Car Park
 car, SUV_Transter, -541.95, 16.23, 388.03, 170, Rivermouth Beach Car Park
@@ -1267,7 +1267,7 @@ pt, -81.90, 6.23, 655.55, look, 1, -87.0, 650.0
 spot, Eastwood Haven doors, visitors, 3, -87.00, 6.20, 656.00, 10
 pt, -87.99, 6.21, 657.18, eat, 0, -88.0, 657.8
 pt, -88.26, 6.21, 654.10, look, 0, -89.5, 653.8
-# --- the West Docks (World/docks/love1, Notes 73): workers, visitors, anglers, parked cars, the van
+# --- the West Docks (World/docks/love1): workers, visitors, anglers, parked cars, the van
 spot, West Docks offices, workers, 3, -772.04, 1.79, 343.99, 5.0
 pt, -770.17, 1.78, 346.85, chat, 1, -771.31, 345.84
 pt, -771.31, 1.80, 345.84, chat, 1, -770.17, 346.85
@@ -1383,7 +1383,7 @@ wp, -766.69, 1.80, 348.32
 wp, -768.89, 1.77, 343.74
 wp, -771.09, 1.76, 339.15
 wp, -773.29, 1.75, 334.57
-# ---- era1 (Notes 91): King's Green, the medieval hamlet below King's Castle (World\era, EraZone01_Kgrn*).
+# ---- era1: King's Green, the medieval hamlet below King's Castle (World\era, EraZone01_Kgrn*).
 # needs the era1 DLL (cast 'medieval' in spots_model.h); without it these spots are refused as 'unknown cast' and logged.
 spot, King's Green market, medieval, 5, -401.00, 23.06, 264.80, 3.3
 pt, -403.06, 23.06, 265.49, look, 1, -403.06, 265.87
@@ -1399,7 +1399,7 @@ pt, -402.03, 23.03, 267.16, work, 0, -401.57, 267.24
 pt, -402.37, 23.06, 267.43, chat, 1, -402.03, 267.16
 pt, -402.49, 23.00, 267.05, look, 1, -401.57, 267.24
 
-# --- sw2: Saltwind Downs overhaul (World/saltwind2/life.py, Notes 100; ground = the installed PATCH 114a3e7f + sw2 builds)
+# --- sw2: Saltwind Downs overhaul (World/saltwind2/life.py; ground = the installed PATCH 114a3e7f + sw2 builds)
 spot, Gull Point Lighthouse, visitors, 3, -292.00, 8.34, -265.50, 5.2
 pt, -292.40, 8.31, -266.20, photo, 1, -289.00, -268.00
 pt, -289.90, 8.28, -264.60, look, 1, -289.00, -268.00
@@ -1443,7 +1443,7 @@ spot, Saltmarsh Lagoon, walkers, 2, -420.00, -0.87, -62.00, 4.0
 pt, -419.50, -0.87, -61.50, photo, 1, -428.00, -64.00
 pt, -420.50, -0.87, -63.50, look, 1, -428.00, -64.00
 
-# --- summit1 beauty1 (2026-11-30, Notes 101): Frostcap Peak and the new north / west coast (World/summit/life_summit.py)
+# --- summit1 beauty1: Frostcap Peak and the new north / west coast (World/summit/life_summit.py)
 spot, Frostcap Trailhead, walkers, 3, -686.00, 18.11, 958.00, 5.0
 pt, -683.00, 18.11, 958.00, wait, 1, -911.00, 956.50
 pt, -686.00, 18.11, 961.00, look, 0, -911.00, 956.50
@@ -1610,7 +1610,7 @@ pt, -1033.50, 3.57, 1220.50, sit, 1, -1035.50, 1220.50
 pt, -1035.50, 3.33, 1222.50, sit, 0, -1035.50, 1220.50
 pt, -1037.50, 3.62, 1220.50, chat, 1, -1035.50, 1220.50
 pt, -1035.50, 3.87, 1218.50, sit, 0, -1035.50, 1220.50
-# --- rooftops1 (2026-12-01, Notes 108): six rooftop venues on stock city towers (World/rooftops/venues.py; y = the built deck heights)
+# --- rooftops1: six rooftop venues on stock city towers (World/rooftops/venues.py; y = the built deck heights)
 spot, Sky Pool sun deck, beach, 4, 174.89, 32.52, -159.05, 6.0
 pt, 170.85, 32.52, -159.48, sun, 0, 172.37, -157.96
 pt, 179.08, 32.52, -158.42, sun, 0, 176.94, -157.96

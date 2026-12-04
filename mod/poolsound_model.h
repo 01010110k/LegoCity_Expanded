@@ -1,5 +1,5 @@
 // =============================================================================================
-//  poolsound_model.h - [poolsound1] the Backrooms' pool-room acoustics: pure logic (Notes 114). No game memory, no
+//  poolsound_model.h - [poolsound1] the Backrooms' pool-room acoustics: pure logic. No game memory, no
 //  Windows calls except the ini reader (GetPrivateProfileStringA; inicache.h routes it in the DLL).
 //  Harness: test\poolsound_harness.cpp.
 //

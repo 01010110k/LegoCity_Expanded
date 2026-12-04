@@ -7,20 +7,20 @@
 #include "radiologo_model.h"              // [radiologo1] logo_corner names (pure)
 #include "sites_model.h"                  // the [sites] stand lines (pure)
 #include "spots_model.h"                  // the life-spot data: people, parked cars, routes (pure)
-#include "life_model.h"                   // [daylife] the daily curve of the crowd / scenes / spots (pure; Notes 40b §13)
+#include "life_model.h"                   // [daylife] the daily curve of the crowd / scenes / spots (pure)
 #include "spots_table.h"                  // ... its built-in table (tools\make_spots.py)
 #include "animals_model.h"                // [round3] the animals' herd data (pure)
-#include "weather_model.h"                // rain, fog and the weather zones (pure; Notes\53)
-#include "gfx_model.h"                    // the graphics overhaul: presets, grade, camera layer (pure; Notes\57)
+#include "weather_model.h"                // rain, fog and the weather zones (pure)
+#include "gfx_model.h"                    // the graphics overhaul: presets, grade, camera layer (pure)
 #include "marina_model.h"                 // [marina1] the [marina] berths / anchored boats / boat stations (pure)
-#include "garage_model.h"                 // [garage1] the [garage] bays: store a car, get it back (pure; Notes 85)
-#include "diycars_model.h"               // [diycars1] the DIY-car garage -> [sites] stands (pure; Notes9)
-#include "boats_model.h"                  // [boats2] the traffic boats: no processions (pure; Notes 56 section 8)
-#include "fleet_model.h"                  // [fleet1] the boats as single boats with their own business (pure; Notes 97)
-#include "boatphys_model.h"               // [boatphys1] the player's boat physics (pure; Notes 96)
-#include "station_model.h"                // [station1] [general] station_return's spelling (pure; Notes 69)
-#include "kbm_model.h"                   // [kbm1] [controls]: W / S drive, the mouse camera, the camera cycle (pure; Notes 82)
-#include "sprint_model.h"                // [sprint1] [sprint]: the sprint button on foot (pure; Notes 93)
+#include "garage_model.h"                 // [garage1] the [garage] bays: store a car, get it back (pure)
+#include "diycars_model.h"               // [diycars1] the DIY-car garage -> [sites] stands (pure)
+#include "boats_model.h"                  // [boats2] the traffic boats: no processions (pure)
+#include "fleet_model.h"                  // [fleet1] the boats as single boats with their own business (pure)
+#include "boatphys_model.h"               // [boatphys1] the player's boat physics (pure)
+#include "station_model.h"                // [station1] [general] station_return's spelling (pure)
+#include "kbm_model.h"                   // [kbm1] [controls]: W / S drive, the mouse camera, the camera cycle (pure)
+#include "sprint_model.h"                // [sprint1] [sprint]: the sprint button on foot (pure)
 
 // [radio] music_<id> / playlist_<id> / genre_<id>: one station's keys (read from the whole section)
 struct RadioStationKeys
@@ -46,10 +46,10 @@ struct Config
                                      // none by default: RB is the game's car jump)
     int   pedal_handbrake  = 1;      // accelerator + brake together while rolling forward = handbrake
     float brake_drift      = 0.7f;   // the brake with the steering past this (0..1) at speed = a drift
-    // [missions1] "Missions: stock game" (missions.h, Notes\68): while a story mission runs the mod's gameplay
+    // [missions1] "Missions: stock game" (missions.h): while a story mission runs the mod's gameplay
     // changes stand down (msm::MaskConfig), graphics / radio / safety stay. Never masked themselves.
     int   mission_stock    = 1;      // 1 = suspend them during missions
-    // [replay1] replay completed side missions (replay.h, Notes 84): their stock start comes back in free roam.
+    // [replay1] replay completed side missions (replay.h): their stock start comes back in free roam.
     int   replay_side      = 1;      // 1 = a completed side mission may be played again (nothing saved changes)
     char  replay_side_kinds[64] = "all";   // all / none / street boat freerun theft robber gang (comma list)
     int   mission_stock_side = 1;    // ...during side missions too (races, time trials, gang fights, garages, thefts)
@@ -135,7 +135,7 @@ struct Config
     int   heli_crash_damage = 1;     // crashes while flown cost health (the game never damages helicopters)
     float heli_damage_speed = 7.0f;  // u/s impact for the first point; x2 = 2 points, x2.67 = destroyed
     int   plane_enable      = 1;     // [plane] the Hover-class AIRCRAFT_* fly as aeroplanes (plane.h), not as helicopters
-    // (2026-11-13: none by default - CLOUD is a jetpack, HERA a helicopter, JUPITER and UFO saucers; with an
+    // (none by default - CLOUD is a jetpack, HERA a helicopter, JUPITER and UFO saucers; with an
     //  empty list they fly with the helicopter model again. The aeroplanes are [airplane], airplane.h)
     char  plane_models[96]  = "";    // which (the name after AIRCRAFT_), or "all"
     int   plane_stick_direct = 1;    // a controller flies it directly: stick = bank / pitch, RT / LT = throttle
@@ -171,7 +171,7 @@ struct Config
     float airplane_taxi_reverse_speed = 3.0f;   // u/s it backs up at: stopped, lever idle, LT held (0 = never)
     int   airplane_crash_damage = 1;     // bad touchdowns cost health (collisions: the game's own car damage)
     float airplane_crash_destroy_speed = 15.0f;  // u/s: a hit this hard (or a touchdown sinking half this fast) destroys the plane; 0 = off
-    int   beeps = 0;                     // [general] beeps: 0 = the mod never beeps (2026-11-15: beeps off by default)
+    int   beeps = 0;                     // [general] beeps: 0 = the mod never beeps (off by default)
     float airplane_max_velocity = 25.0f; // written into the plane's definition (0 = left alone)
     float airplane_cam_height   = 1.6f;  // chase camera, slow (0 = the definition's)
     float airplane_cam_distance = 6.5f;
@@ -182,7 +182,7 @@ struct Config
     int   airplane_force_lod1     = 0;   // a player's plane at sim LOD 5 on the wheels is held at 1 (an experiment, off)
     int   airplane_stall_horn     = 1;   // double beeps while the wing is stalled
     int   airplane_engine_rpm     = 1;   // the engine sound's RPM follows the lever
-    // the retractable gear (2026-11-14): the horn button in the air puts it up / down
+    // the retractable gear: the horn button in the air puts it up / down
     int   airplane_gear_retract   = 1;   // 0 = the gear stays down (the horn is only a horn)
     float airplane_gear_up_speed  = 56.0f;  // u/s level at full lever with the gear up (down: the airframe's 45)
     float airplane_gear_time      = 2.0f;   // s the gear travels
@@ -191,7 +191,7 @@ struct Config
     int   airplane_gear_auto_down = 0;   // 1 = the gear comes down by itself low over the ground
     float airplane_gear_warn_height = 6.0f;  // u: beeps while the gear is up this low and descending (0 = no cue)
     int   airplane_gear_visual    = 1;   // the gear is drawn going up into the hull: the Elifant's wheels, the Pegasus' / ThunderRoc's wheels + legs (0 = always drawn down)
-    // the propellers (2026-11-14): the ThunderRoc's four turn with its engines (contrib_planes v2's model)
+    // the propellers: the ThunderRoc's four turn with its engines (contrib_planes v2's model)
     int   airplane_props          = 1;   // 0 = they stand still
     int   airplane_skid_fix       = 1;   // 1 = tyre marks / squeal / smoke only for a real skid (0 = the game's own rule)
     float airplane_prop_idle      = 2.0f;   // turns per second with someone aboard, lever shut
@@ -218,7 +218,7 @@ struct Config
     KbmConfig kbm;                         // [kbm1] [controls] (kbm_model.h)
     SprintConfig sprint;                   // [sprint1] [sprint] (sprint_model.h)
 
-    // [jetpack] - the astronaut's (Notes\30)
+    // [jetpack] - the astronaut's
     int   jp_enable          = 1;
     float jp_height          = 1.1f;   // climb above where you press (the game's own: 0.55)
     float jp_time            = 6.0f;   // seconds of fuel (the game's own: 1.5)
@@ -227,7 +227,7 @@ struct Config
     int   jp_unlimited       = 0;      // [jp-unl] 1 = no height limit: holding JUMP keeps climbing until the fuel is gone
     float jp_climb_speed     = 3.0f;   // [jp-unl] u/s while climbing without a limit (the game's own climb: ~2.4 near the start)
 
-    // [wanted] - GTA-style police (Notes\34). Step 1: the level is set by hand.
+    // [wanted] - GTA-style police. Step 1: the level is set by hand.
     int   wanted_enable          = 1;
     int   wanted_debug_level     = 0;      // the level to start at (Ctrl+Alt+L steps it live)
     float wanted_radius          = 60.0f;  // u: police traffic this close joins the chase (+10 per level)
@@ -261,7 +261,7 @@ struct Config
     int   wanted_busted_station  = 1;      // busted: off to the police station (0 = released on the spot)
     int   wanted_busted_station_coop = 0;  // ...in co-op too: the trip is a level change, it takes BOTH players (0 = let go on the spot)
     float wanted_busted_grace    = 15.0f;  // s after a bust when crimes don't count (game time)
-    // [busted1 2026-11-18] busted: fade out, and ONLY the busted player wakes up outside the police station
+    // [busted1] busted: fade out, and ONLY the busted player wakes up outside the police station
     // (wanted_busted.h; no level change, so the other player plays on). 0 = the old busted_station behaviour.
     int   wanted_busted_outside  = 1;
     float wanted_busted_outside_x = -178.291f;   // the spot: the story's own "walk out of the station" locator
@@ -270,11 +270,11 @@ struct Config
     float wanted_busted_outside_heading = 20.0f; // degrees, 0 = +z, 90 = +x: away from the station door
     float wanted_busted_outside_load = 2.5f;     // s held (black) at the spot after a far jump, while it loads
     float wanted_busted_fade     = 0.5f;         // s for the fade out / in (0 = a cut)
-    // [station1 2026-11-24] the pause menu's "Return to Police Station": "outside" = only the player who picked it,
+    // [station1] the pause menu's "Return to Police Station": "outside" = only the player who picked it,
     // to the busted spot above, no level change (station.h); "stock" = the game's own trip to the lobby (both players)
     char  station_return[16]     = "outside";
     int   wanted_hud             = 1;      // the brick meter (3Dmigoto overlay)
-    int   wanted_officers        = 1;      // officers get out of their cars, walking cops join in (Notes\38)
+    int   wanted_officers        = 1;      // officers get out of their cars, walking cops join in
     int   wanted_officers_bikes  = 1;      // ...and off police motorbikes too
     float wanted_officer_get_out = 15.0f;  // u: a chasing police car this close to you on foot stops for its officer
     float wanted_officer_join    = 25.0f;  // u: walking cops this close join the chase
@@ -282,7 +282,7 @@ struct Config
     float wanted_officer_grapple = 0.06f;  // chance per second of a grapple at level 1 (+0.02 a level)
     int   wanted_officers_fight  = 1;      // up close they fight you, like the game's hostile NPCs
     int   wanted_officer_hits    = 2;      // your blows that beat an officer on foot (he falls apart)
-    int   wanted_boats           = 1;      // police boats chase you on the water (wanted.h; Notes\43 §1, 2026-11-13)
+    int   wanted_boats           = 1;      // police boats chase you on the water (wanted.h)
     float wanted_boat_radius     = 90.0f;  // u: police boats this close join (boat spawns sit ~4x further out than cars)
     float wanted_boat_linger     = 8.0f;   // s back on land before the police boats give up
     char  wanted_boat_driver[64] = {};     // the officer at a traffic police boat's wheel ("" = the game's own choice)
@@ -290,7 +290,7 @@ struct Config
     int   wanted_boat_arrest     = 1;      // a manned police boat alongside arrests you (swimming, or stopped in a boat)
     float wanted_boat_arrest_range = 6.0f; // u: "alongside"
     float wanted_boat_arrest_s   = 3.0f;   // s alongside before the bust
-    int   wanted_heli            = 1;      // police helicopters at the top levels (wanted_heli.h; Notes\43 §2, 2026-11-13)
+    int   wanted_heli            = 1;      // police helicopters at the top levels (wanted_heli.h)
     char  wanted_heli_model[64]  = {};     // which one (Police_Responder, Enforcer 9,0: the one with a searchlight)
     int   wanted_heli_level      = 4;      // one from this level...
     int   wanted_heli_level2     = 5;      // ...two from this one (6 = never two)
@@ -313,7 +313,7 @@ struct Config
     float wanted_flee_radius     = 30.0f;  // u round the chased player
     float wanted_flee_speed      = 16.0f;  // u/s they flee at
 
-    // [life] - GTA-style street scenes (Notes\40)
+    // [life] - GTA-style street scenes
     int   life_enable            = 1;
     int   life_max_scenes        = 3;      // at once
     int   life_max_people        = 10;     // in scenes at once
@@ -324,15 +324,15 @@ struct Config
     int   life_reactions         = 1;      // the crowd runs from a police chase or your crash, scatters from punches
     int   life_crowd_chats       = 1;      // passers-by who meet stop for a chat (the crowd's own, no actors)
     float life_crowd_chat_every  = 6.0f;   // s, at most one new pair this often
-    // the krawlie dance party (life.h Party; the cut PumpUpTheKrawlieJam, Notes\46)
+    // the krawlie dance party (life.h Party; the cut PumpUpTheKrawlieJam)
     int   life_party_hotkey      = 1;      // Ctrl+Alt+B (player 1) and the pad chord: a dance party round you
     int   life_party_pad         = 0xC0;   // the pad chord held 0.8 s (XInput bits, parsed from "LS+RS" = 0xC0; 0 = none)
     float life_party_radius      = 30.0f;  // u round the player who asked
     float life_party_every       = 900.0f; // s: by the beach party, one now and then, on average (0 = never)
-    // [daylife] - how many people are out, hour by hour (life_model.h DayLife; Notes 40b §13)
+    // [daylife] - how many people are out, hour by hour (life_model.h DayLife)
     life::DayLife daylife = life::MakeDayLife();
 
-    // [radio] - the GTA-style radio (radio.h, Notes\35)
+    // [radio] - the GTA-style radio (radio.h)
     int   radio_enable        = 1;
     float radio_volume        = 0.8f;     // 0..1.5
     int   radio_in_heli       = 1;        // helicopters and planes have one too
@@ -344,7 +344,7 @@ struct Config
     float radio_game_music    = 0.0f;     // the game's own music while the radio plays (0 = silent, 1 = as is)
     char  radio_breaking[256] = {};       // stations with wanted-mode news (ids; "all" / "none")
     float radio_breaking_gap  = 240.0f;   // seconds between two wanted bulletins on one station
-    // [missions1] the mission newscasts (radio.h, Notes\68): a flash after each main story mission
+    // [missions1] the mission newscasts (radio.h): a flash after each main story mission
     int   radio_mission_news  = 1;
     int   radio_mission_interrupt = 1;    // 1 = cut in at the next song boundary; 0 = wait for the station's next news break
     char  radio_mission_stations[256] = {};   // stations that read it (ids; "all")
@@ -359,7 +359,7 @@ struct Config
                                           // (D-pad left / right also open the Criminal Scanner)
     char  radio_manifest[MAX_PATH] = {};  // relative to the DLL's folder
     char  radio_root[MAX_PATH] = {};      // the content folder (empty = the manifest's folder)
-    // [radio] the music (radio.h, 2026-11-13): ai | library | service | talk, per station too
+    // [radio] the music (radio.h): ai | library | service | talk, per station too
     char  radio_music[16]         = "ai";
     RadioStationKeys radio_station[16] = {};   // music_<id> / playlist_<id> / genre_<id>
     int   radio_station_n         = 0;
@@ -391,7 +391,7 @@ struct Config
     // [world] - the sea round Port Atlas (lcudrive.cpp RunSafeSea)
     int   world_safe_sea   = 1;      // 1 = no deep-water shark east of Fresco (Port Atlas has no shallows yet)
     float world_safe_sea_x = 285.0f; // the safe sea starts at this world x (Fresco's east quay is at 277)
-    // [shark] - the rare shark (shark.h, Notes 61): swim anywhere; a shark only after a long swim
+    // [shark] - the rare shark (shark.h): swim anywhere; a shark only after a long swim
     int   shark_enable         = 1;      // 0 = not hooked: the game's own shark (restart to change)
     int   shark_classic        = 0;      // 1 = hooked, but the game's own rule (the shark at once over deep water)
     float shark_grace_s        = 180.0f; // s of non-stop deep-water swimming before any chance at all
@@ -400,7 +400,7 @@ struct Config
     float shark_max_per_min    = 0.5f;   // the chance per minute never goes above this
     float shark_warn_s         = 0.0f;   // s of warning before the bite (no stock cue is callable yet)
     float shark_guard_s        = 15.0f;  // never within this many s of a respawn / teleport
-    // [voice] - the cut voice lines (voice.h, Notes\46 §4)
+    // [voice] - the cut voice lines (voice.h)
     int   voice_enable         = 1;
     int   voice_shark          = 1;      // Chase after the deep-water shark took him
     int   voice_order_car      = 1;      // Chase at a car call-in point
@@ -440,7 +440,7 @@ struct Config
     float dino2_step_x     = 8.0f;
     float dino2_step_z     = 0.0f;
     float dino2_heading    = 0.0f;   // +z: out over the sea
-    // [pteranodon] - the Pteranodon flies (ptero.h / ptero_model.h, Notes\46 §4.4)
+    // [pteranodon] - the Pteranodon flies (ptero.h / ptero_model.h)
     int   ptero_enable     = 1;      // a ridden Pteranodon flies: JUMP takes off / beats the wings, the left stick banks and pitches
     char  ptero_creature[48] = "pteranodon";  // a ridden creature whose definition name holds this flies
     float ptero_cruise     = 11.0f;  // u/s: the hands-off glide speed
@@ -455,7 +455,7 @@ struct Config
     float ptero_takeoff_up = 5.5f;   // u/s up at the take-off leap
     float ptero_bank       = 40.0f;  // deg of bank at full stick
     float ptero_turn       = 80.0f;  // deg/s of turn at full bank
-    float ptero_ceiling    = 200.0f; // world y: no climbing above it (the helicopter's servo ceiling, Notes\27)
+    float ptero_ceiling    = 200.0f; // world y: no climbing above it (the helicopter's servo ceiling)
     float ptero_sea_y      = 0.35f;  // the sea's surface: it skims, never swims (-9999 = only water the game reports)
     float ptero_skim       = 0.6f;   // u above the water its feet are held
     float ptero_tilt       = 1.0f;   // 0..1 of the bank / pitch the body shows (0 = it only turns)
@@ -463,7 +463,7 @@ struct Config
     int   ptero_pitch_sign = 1;      // 1 = stick forward dives (as the planes); -1 = stick forward climbs
     float ptero_auto_glide = 2.5f;   // u/s: a ridden one falling faster than this opens its wings (0 = never)
     int   ptero_chute      = 1;      // getting off in the air: the rider's parachute opens by itself
-    int   ptero_anims      = 1;      // the creature's wings and the rider's ride pose (Notes\46 §4.5); 0 = left to the game
+    int   ptero_anims      = 1;      // the creature's wings and the rider's ride pose; 0 = left to the game
     float ptero_coast      = 30.0f;  // s a riderless one glides down before it is left to the game
     int   ptero_bounds     = 1;      // turn back at the edge of the world box below
     float ptero_min_x      = -400.0f;
@@ -483,7 +483,7 @@ struct Config
     int   sites_atlas      = 1;      // Port Atlas is a place: the radio's district 23 inside the box, arrive / leave logged
     float sites_atlas_x0   = 350.0f, sites_atlas_x1 = 580.0f, sites_atlas_z0 = -175.0f, sites_atlas_z1 = 50.0f;
 
-    // [spots] life at the new places (spots.h, Notes\51): people, parked cars and driving cars from the life-spot data
+    // [spots] life at the new places (spots.h): people, parked cars and driving cars from the life-spot data
     int   spots_enable     = 1;      // 0 = none of it (people, parked scenery cars, driving cars)
     int   spots_people     = 1;      // people at the spots
     int   spots_max_people = 10;     // at once, everywhere (1..16)
@@ -493,7 +493,7 @@ struct Config
     float spots_min_spawn  = 12.0f;  // u: nobody appears closer to a player than this
     float spots_walk       = 0.35f;  // the share of a person's turns that is a walk to another point (0 = they stay)
     float spots_walk_speed = 1.0f;   // u/s a person walks at: MoveTo's own pace pick, as the game's WalkTo scripts (0.8-1);
-                                     // without it they used the definition's slowest pace = the sneaking tiptoe (11-25)
+                                     // without it they used the definition's slowest pace = the sneaking tiptoe
     float spots_night      = 0.5f;  // the share of each spot's people out after dark
     int   spots_invulnerable = 1;    // as the scripts' bystanders (0 = they can be knocked apart)
     int   spots_cars       = 1;      // the data's parked cars (extra [sites] stands, no map pin)
@@ -510,7 +510,7 @@ struct Config
     char  spots_file[64]   = "lcudrive_spots.txt";   // beside lcudrive.ini; missing = the built-in table
     uint32_t spots_stamp   = 0;      // changes when the data does (spots.h lets everyone go and starts again)
     spm::Data spots_data   = {};     // the data in force
-    // [round3] [animals] animals at the Wilds, the farm, the beaches, the quays (animals.h, Notes\64)
+    // [round3] [animals] animals at the Wilds, the farm, the beaches, the quays (animals.h)
     int   animals_enable    = 1;      // 0 = no animals
     int   animals_max       = 10;     // at once, everywhere (0..16)
     int   animals_per_herd  = 6;      // at one herd (a herd's own count is the other limit)
@@ -523,7 +523,7 @@ struct Config
     char  animals_file[64]  = "lcudrive_animals.txt";   // beside lcudrive.ini; missing = no animals
     uint32_t animals_stamp  = 0;      // changes when the data does
     anm::Data animals_data  = {};
-    // [round3] [npc] the city's people speak + behave (npc_glue.h, Notes 62)
+    // [round3] [npc] the city's people speak + behave (npc_glue.h)
     int   npc_enable     = 1;         // 0 = all of the NPC overhaul off
     int   npc_voices     = 1;         // their lines (stage 1)
     int   npc_reactions  = 1;         // lines when something happens near people
@@ -535,12 +535,12 @@ struct Config
     float npc_chat_every = 45.0f;     // s between overheard exchanges, on average
     int   npc_max_loaded = 6;         // voice banks kept loaded (route game)
     int   npc_route      = 2;         // 0 = game (the dialogue system), 1 = xaudio (lcudrive's own audio), 2 = auto
-    float npc_volume     = 1.0f;      // x the NPC lines: xaudio gain; game route conv volume 0.75 x this, max 1 (Notes 62 §12)
+    float npc_volume     = 1.0f;      // x the NPC lines: xaudio gain; game route conv volume 0.75 x this, max 1
     int   npc_life       = 1;         // stage 2: street-life scenes re-weighted by the hour / weather / place
     int   npc_spots      = 1;         // stage 4: the people at the life spots say a line now and then
     char  npc_table[64]  = "npc_runtime.tsv";   // beside lcudrive.dll
     char  npc_vo_dir[64] = "npc_vo";            // the xaudio route's paks (a copy of the PATCH.DAT ones), beside lcudrive.dll
-    // [backrooms1] [backrooms] the Backrooms behind the village door (backrooms.h, Notes 54). Every key has an off switch.
+    // [backrooms1] [backrooms] the Backrooms behind the village door (backrooms.h). Every key has an off switch.
     int   backrooms_enable    = 1;   // 0 = the village door is only a door (anyone inside is brought out)
     int   backrooms_statues   = 1;   // the watching statues
     int   backrooms_colossi   = 0;   // [br4] the SCALED-ACTOR colossi (0: the pool halls' giants are brick-built level geometry now - perfectly still;
@@ -571,9 +571,9 @@ struct Config
     int   backrooms_portal_black = 1;
     float backrooms_portal_catch = 1.0f;
 
-    // [weather] rain, fog and weather zones (weather.h, Notes\53). Everything off = the game untouched.
+    // [weather] rain, fog and weather zones (weather.h). Everything off = the game untouched.
     int   weather_enable   = 1;      // 0 = none of it (no engine fog / rain writes, the shader slots at 0)
-    int   weather_rain     = 4;      // everywhere: 0 off, 1 drizzle, 2 rain, 3 storm, 4 changing (2026-11-25 default)
+    int   weather_rain     = 4;      // everywhere: 0 off, 1 drizzle, 2 rain, 3 storm, 4 changing (default)
     int   weather_fog      = 0;      // everywhere: 0 off, 1 light, 2 heavy
     int   weather_zones    = 1;      // the weather zones of the data ("Village Weather"); 0 = only what is set above
     int   weather_engine_fog  = 1;   // drive the engine's own exponential height fog (the thick, low fog)
@@ -600,7 +600,7 @@ struct Config
     char  weather_file[64] = "lcudrive_weather.txt";   // beside lcudrive.ini; missing or empty = no zones
     uint32_t weather_stamp = 0;      // changes when the data does
     wxm::Table weather_data = {};    // the zones in force
-    // [gfx] the graphics overhaul (gfx.h, Notes\57). preset 0 = Stock: nothing written anywhere.
+    // [gfx] the graphics overhaul (gfx.h). preset 0 = Stock: nothing written anywhere.
     int   gfx_preset       = 1;      // 0 Stock, 1 Enhanced, 2 Performance
     float gfx_grade        = 1.0f;   // x the time-of-day colour grade (engine colour stage)
     float gfx_ao           = 1.0f;   // x the change to ambient occlusion
@@ -624,7 +624,7 @@ struct Config
     float gfx_far_max      = 6000.0f;// never beyond this
     int   gfx_reshade_aware = 1;     // 1 = no engine grade while ReShade's LCU_DayNightCycle is on (no double grade)
     int   gfx_reshade_grade = 0;     // (read from ReShadePreset.ini at load: is that technique on?)
-    // [gfx] gfx2 (gfx2.h, Notes\57 section 9): each part has a switch and a scale
+    // [gfx] gfx2 (gfx2.h): each part has a switch and a scale
     int   gfx_bloom        = 1;      // the engine's bloom by the time of day (night glow)
     float gfx_bloom_scale  = 1.0f;
     int   gfx_far_blur     = 1;      // the very light distance-only blur (main-filter shaders; off in split-screen)
@@ -644,24 +644,24 @@ struct Config
     int   gfx_fps          = 0;      // the frame counter overlay
     int   gfx_auto         = 0;      // the Auto governor
     float gfx_auto_target  = 60.0f;  // fps
-    // [labels1] [maplabels]: map pins + location names for the new places (maplabels.h, Notes 59 section 6)
+    // [labels1] [maplabels]: map pins + location names for the new places (maplabels.h)
     int   maplabels_enable         = 1;   // 0 = nothing (read at startup: the hooks are not installed)
     int   maplabels_label          = 1;   // the map's location line names the new places
     int   maplabels_pins_districts = 1;   // pins for the new districts / the Wilds' regions (when the map builds its pins)
     int   maplabels_pins_places    = 1;   // stations, Sky Rail, landmarks
     int   maplabels_pins_boats     = 1;   // marinas and boat posts
-    // [map1] [mapzoom]: the city map zooms out to the whole world (mapzoom.h, Notes 102)
+    // [map1] [mapzoom]: the city map zooms out to the whole world (mapzoom.h)
     int   mapzoom_enable        = 1;      // 0 = nothing (startup)
     float mapzoom_far           = 0.0f;   // far zoom level: 0 = the whole world height on screen, 0.75 = stock, -1 = the data's
     float mapzoom_margin_x      = 0.0f;   // pan clamp margins (stock 0.02 / 0.1): 0 = every edge reachable, centred
     float mapzoom_margin_y      = 0.0f;
     int   mapzoom_minimap_speed = 1;      // keep the minimap's stock zoom-out per speed whatever `far` is
-    int   mapzoom_pan_reach     = 1;      // the map glass reaches every map point (startup; independent of enable; Notes 102 s.10)
-    marm::Config marina = {};        // [marina1] [marina]: berths, anchored boats, boat stations (marina.h, Notes 56)
-    garm::Config garage = {};        // [garage1] [garage]: the player's car garages (garage.h, Notes 85)
-    btm::Params  boats  = {};        // [boats2] [boats]: spawn spacing, file breaker, cap (boats.h, Notes 56 section 8)
-    flm::Params  fleet  = {};        // [fleet1] [fleet]: boats with their own business instead of the lane traffic (fleet.h, Notes 97)
-    bpm::Params  boatphys = {};      // [boatphys1] [boatphys]: planing hulls, swell, wakes, jumps (boatphys.h, Notes 96)
+    int   mapzoom_pan_reach     = 1;      // the map glass reaches every map point (startup; independent of enable; 0 can leave the first mission's bank waypoint out of reach)
+    marm::Config marina = {};        // [marina1] [marina]: berths, anchored boats, boat stations (marina.h)
+    garm::Config garage = {};        // [garage1] [garage]: the player's car garages (garage.h)
+    btm::Params  boats  = {};        // [boats2] [boats]: spawn spacing, file breaker, cap (boats.h)
+    flm::Params  fleet  = {};        // [fleet1] [fleet]: boats with their own business instead of the lane traffic (fleet.h)
+    bpm::Params  boatphys = {};      // [boatphys1] [boatphys]: planing hulls, swell, wakes, jumps (boatphys.h)
     // [debug]
     int   log_every        = 0;      // >0: one state line in lcudrive.log every N player frames
 };
@@ -1805,7 +1805,7 @@ static void LoadConfig(const char* path, Config& c)
                 wxm::RainName(z.rain), z.duty * 100.0f, z.overcast, z.nSub);
         }
     }
-    // [gfx] (gfx.h, Notes\57)
+    // [gfx] (gfx.h)
     c.gfx_preset       = IniI(path, "gfx", "preset", d.gfx_preset);
     c.gfx_preset       = c.gfx_preset < 0 ? 0 : c.gfx_preset >= gfxm::kPresets ? gfxm::kPresets - 1 : c.gfx_preset;
     c.gfx_grade        = Clampf(IniF(path, "gfx", "grade", d.gfx_grade), 0.0f, 2.0f);

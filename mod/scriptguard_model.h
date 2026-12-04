@@ -1,7 +1,7 @@
 // =============================================================================================
-//  scriptguard_model.h - [scriptcrash1 2026-12-02] the pure part of scriptguard.h: how a running .sf script
+//  scriptguard_model.h - [scriptcrash1] the pure part of scriptguard.h: how a running .sf script
 //  (ScriptContext) is read, when it counts as broken, the quarantine and the per-script census.
-//  No game globals here, so Drive\staging\scriptcrash1\scriptguard_harness.cpp runs it against fake contexts.
+//  No game globals here, so a unit test can run it against fake contexts.
 //
 //  ScriptContext (ctor 0x140653160, run 0x140654580) - every offset below is checked against the exe's own
 //  instructions by scriptguard.h before anything is installed [P]:
@@ -28,10 +28,10 @@ static const uintptr_t SCOPE_DEF = 0x08, DEF_KIND = 0x3A, DEF_NAME = 0x48;
 static const uint8_t   ROOT_KIND = 6;
 static const int       STATE_IDLE = 8, STATE_DONE = 9;
 static const int       WARN_VARS = 200;     // census: say so when a script gets this close to the u8 wrap (255)
-// [flycrash1 2026-12-03] a runaway stack is stopped BEFORE the u8 count wraps. The grow keeps the cap byte at 254
+// [flycrash1] a runaway stack is stopped BEFORE the u8 count wraps. The grow keeps the cap byte at 254
 // (0x140654527: 510 entries, byte 0xFE), so a push at count 255 wraps it to 0 and the next pushes overwrite the
 // globals' slots (index 0..) - stale SVars then get their refcount bumped / dropped = ScriptMemory pool corruption.
-// 12-03 12:09 session: Train_Setup went 101 -> 208 vars (scopes 104) at Fresco Quay and wrapped one run later.
+// Seen in play: Train_Setup grew from 101 to 208 vars (scopes 104) at Fresco Quay and wrapped one run later.
 // Stock maximum 140, mod scripts 165 (sfvars.py), Train_Setup's usual peak 101: 200 / 120 leave headroom both ways.
 static const int       STOP_VARS = 200, STOP_SCOPES = 120;
 
@@ -99,7 +99,7 @@ static const char* Why(int r)
     }
 }
 
-// ---- the push guard (flycrash1 2026-12-03): the variable count can never wrap -----------------------------
+// ---- the push guard (flycrash1): the variable count can never wrap -----------------------------
 // The variable push 0x140654110 (ctx, SVar*, name) has no bound: at count 255 the u8 wraps to 0 and the next
 // pushes overwrite the globals' slots. Its first instruction (mov [rsp+8], rbx: 5 bytes, no rip-relative
 // operand) is replaced by `jmp stub`; the stub is

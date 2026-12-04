@@ -1,9 +1,9 @@
 // =============================================================================================
-//  streetlamps.h - real light under the street lamps: actual lights in the street lights
-//  (2026-11-13). At night every street lamp near a player casts a pool of light on the road, as an
+//  streetlamps.h - light under the street lamps.
+//  At night every street lamp near a player casts a pool of light on the road, as an
 //  engine point light the deferred renderer draws like any other.
 //
-//  WHY THIS ROUTE (the street-lamp plan, route B)
+//  WHY THIS APPROACH
 //  The city places no light at its lamps [P: the city's dawn/dusk/noon light files hold only the
 //  sun, sky fill, god rays and a lens flare; only two tiles carry any placed light]. The lamp glass
 //  glows (the emissive patch) but lights nothing. The renderer, though, already draws unshadowed
@@ -12,14 +12,14 @@
 //  built with the engine's own constructors, parks them on the lamps nearest each player, and
 //  hands them to every gameplay view exactly the way the engine hands it the vehicle lamps (the
 //  working headlights): from DynamicLightManager's message 0x3a, through 0x140327EA0.
-//    * Route A, the engine's dormant 32-light pool, is dead [I, strong]: 0x1402F0720 submits a pool
+//    * The engine's dormant 32-light pool is not usable [I, strong]: 0x1402F0720 submits a pool
 //      slot only while the view's stage word +0x3144 is 0, and before the lock it still holds 9.
 //    * No shader file is involved, so the shader patch order (sun, sky, emissive, fog, wet,
 //      speedFX) cannot be disturbed [P: no engine point/spot light shader has a ShaderFixes file].
 //  Lamp positions are compiled in (streetlamps_table.h, from NightLights\StreetLamps\lamps.csv: every
 //  CityPropInstance lamp in the city cells' _gz2.led; x,y,z = the head).
 //
-//  HAND-OFFS (review 2026-11-13): a lamp must never leave while it is still bright. In co-op each
+//  HAND-OFFS: a lamp must never leave while it is still bright. In co-op each
 //  player's 32 run out before lamp_range at 42% of street positions [P: the 33rd-nearest lamp from
 //  every street lamp in the table], so each player's light fades out towards that player's own cut
 //  (the nearest lamp left out), not towards lamp_range, and a lamp already lit ranks 10% nearer than
@@ -96,7 +96,7 @@ static void Init(uintptr_t base)
     g_overflow     = reinterpret_cast<const volatile uint8_t*>(base + RVA_OVERFLOW);
 }
 
-// ---- tuning that is per lamp kind, relative to the ini's lamp_radius / lamp_intensity [I: V5] ----
+// ---- tuning that is per lamp kind, relative to the ini's lamp_radius / lamp_intensity [I] ----
 // kinds: 0 single-arm, 1 double (2 heads, one light at their centroid), 2 four-arm floodlight,
 // 3 short park lamp (head 0.65 up), 4 lantern post, 5 wall, 6 garden bollard, 7 small lantern
 static const float kKindRadius[8] = { 1.0f, 1.15f, 1.3f, 0.75f, 0.9f, 0.6f, 0.6f, 0.6f };
@@ -230,7 +230,7 @@ static const char* const kGateText[kGates] = {
 // levels don't run it, and their coordinates could fall near a city lamp. Stopped = BOTH the last tick (or the
 // last paused 0x3a: the city doesn't tick under a pause [I]) is over 1 s old AND kCityQuietMsgs messages in a row
 // saw no new tick - so neither one long frame (a streaming stall) nor a 0x3a that runs before the frame's PM
-// update [U: V1] right after a pause can blink every lamp off. Signed, as radio.h's running test: the PM stamp
+// update [U] right after a pause can blink every lamp off. Signed, as radio.h's running test: the PM stamp
 // may be taken a moment after in.now [U: another thread].
 static bool CityStopped(const Inputs& in)
 {
@@ -582,7 +582,7 @@ static void Place(const Inputs& in, const Config& cfg, float night, float dt)
     }
 }
 
-// streetlamps = 2: one plain light at player 1's feet, any time of day - the route proof (V2).
+// streetlamps = 2: one plain light at player 1's feet, any time of day - a test of the light hand-over.
 static void DebugLight(const Inputs& in, const Config& cfg)
 {
     for (int i = 1; i < K; ++i) if (g_slot[i].lamp >= 0 || g_slot[i].on) Free(i);
@@ -618,7 +618,7 @@ static void StatTick(uint32_t now, const Config& cfg)
         int lit = 0;
         for (int i = 0; i < K; ++i) lit += g_slot[i].on;
         const Inputs& in = g_lastIn;
-        // the nearest table lamp to player 1 for the coordinate check (V3: lamps.csv data row), measured across
+        // the nearest table lamp to player 1 for the coordinate check (lamps.csv data row), measured across
         // as the selection measures, with the head's height over you apart: at a lamp's foot the head is ~0.33 u
         // across and ~1.64 u up (Lampost_01_Tall), so a 3D distance could never read "right here"
         int best = -1; float bd2 = 3.0e30f;

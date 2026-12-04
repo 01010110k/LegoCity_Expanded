@@ -1,6 +1,6 @@
 // =============================================================================================
 //  vehdamage.h - crash damage for the vehicles lcudrive flies (helicopters, the Hover planes),
-//  dealt the game's own way. Research 2026-11-13 (Notes\28 "Crash damage"):
+//  dealt the game's own way. Engine facts:
 //
 //  * Vehicle health is an int in the user data's MechVehicleHealthInfo: ud = *(veh+0x378) - 0x10,
 //    hp = *(ud+0x70), current +0x18, max +0x1C (MAXHEALTH 4 for the police chopper and every
@@ -12,8 +12,8 @@
 //    own Update hook (game thread) is the same context.
 //  * The game NEVER calls it for a collision of class 6 (ApiVehicleHover: the helicopters and the
 //    Hover planes): OnCollision 0x140194760 branches off at 0x140194830 for class 6 and only plays
-//    the impact effect. That is why falling helicopters took no damage.
-//  * What lcudrive used to call "wreck" (0x1404BE6C0) only puts a vehicle to sleep for a frame
+//    the impact effect, so a helicopter that falls takes no damage from the game.
+//  * 0x1404BE6C0 ("wreck" in older lcudrive code) only puts a vehicle to sleep for a frame
 //    (sim LOD 10); it is not damage.
 //  The game's own wall-hit ladder for cars is 0.3 / 0.6 / 0.8 x top speed -> 1 / 2 / 4 damage;
 //  CrashDamage() keeps that ladder against a reference speed of our choosing.

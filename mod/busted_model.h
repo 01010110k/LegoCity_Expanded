@@ -1,6 +1,6 @@
 // =============================================================================================
-//  busted_model.h - "busted: fade out, wake up OUTSIDE the police station" (2026-11-18, busted1).
-//  The pure part: no engine, no Windows - Drive\test\wanted_harness.cpp runs it.
+//  busted_model.h - "busted: fade out, wake up OUTSIDE the police station" (busted1).
+//  The pure part: no engine, no Windows, unit-tested.
 //
 //  Why: the old station trip is the pause menu's "return to the police station", a LEVEL CHANGE
 //  into the lobby interior - it takes the whole game, so the co-op partner went too. This moves

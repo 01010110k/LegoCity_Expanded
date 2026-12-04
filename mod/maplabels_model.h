@@ -1,6 +1,6 @@
 // =============================================================================================
-//  maplabels_model.h - [labels1] the pure part of maplabels.h (no engine access; tested by
-//  test\maplabels_harness.cpp). Notes 59 section 6.
+//  maplabels_model.h - [labels1] the pure part of maplabels.h (no engine access;
+//  unit-tested).
 //
 //  Classify(cellName, x, y, z) -> a new place's index into mlt::kDistricts, or -1 = leave the
 //  game's own location line alone. Rules (data in maplabels_table.h, made from places.py):

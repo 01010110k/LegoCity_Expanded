@@ -8,14 +8,13 @@
 //  ------------
 //  The one module in the overhaul that is NOT engine-blind - it deliberately touches
 //  process memory that belongs to a third DLL. It is still caller-owned-state,
-//  allocation-free, and single-threaded by contract, and it follows the house rule that
-//  matters most here: every pointer it ever dereferences was found by ITS OWN scan,
+//  allocation-free, and single-threaded by contract, and every pointer it ever dereferences was found by ITS OWN scan,
 //  re-verified before every write burst, and read/written only inside SEH. A stale
 //  pointer is never written; a torn frame is a one-frame glitch (per-float aligned
 //  stores are atomic on x86); a missing 3Dmigoto is a permanently-inert module.
 //
-//  WHY THIS WORKS (note 12 section 4, receipts included there)
-//  -----------------------------------------------------------
+//  WHY THIS WORKS
+//  --------------
 //  1. Every patched shader already reads a CPU-writable channel: 3Dmigoto injects
 //     Texture1D<float4> IniParams : register(t120) into every override, and the
 //     day/night clock is already delivered through it ([Present] x = time + $tod).
@@ -26,8 +25,8 @@
 //     [Present] clock assignment sets it every frame - foreign floats written between
 //     frames ride the same upload. No D3D calls from vehsim, no 3Dmigoto rebuild.
 //
-//  THE SLOT CONTRACT (plan 16 section 0.2 - THE canonical table, do not re-derive)
-//  -------------------------------------------------------------------------------
+//  THE SLOT CONTRACT (the one table of slot owners)
+//  ------------------------------------------------
 //     index.comp  d3dx name  content                            writer
 //     0.x         x          day/night clock time + $tod        d3dx [Present] - NEVER TOUCH
 //     0.y         y          player speed 0..1 (motion blur)    THIS MODULE
@@ -39,58 +38,57 @@
 //                             NEGATIVE = "use the shader's #define default", 0 = a real
 //                             measurement - single-track centreline, both cones on the
 //                             anchor, ONE lamp - and measured pairs are clamped
-//                             [0.2, 3.0] at the write. Claimed 2026-08-18
-//                             after verifying NO writer existed: BridgeWriteSlots
+//                             [0.2, 3.0] at the write. No other writer:
+//                             BridgeWriteSlots
 //                             skipped f[11], d3dx.ini touches only 0.x/0.z/0.w,
 //                             4.x and 7.x, and night_lights.hlsl read only 2.xyz.)
 //     3.xyz/3.w   x3..w3     vehicle right / beam half-angle    THIS MODULE
 //     4.x         x4         $rain dial                         d3dx [Present] - NEVER TOUCH
-//     4.y / 4.z / 4.w        WEATHER: rain 0..1 / overcast 0..1 / mist 0..1     lcudrive (2026-11-18),
+//     4.y / 4.z / 4.w        WEATHER: rain 0..1 / overcast 0..1 / mist 0..1     lcudrive,
 //                            BridgePublishWeather only; read by the LCUR_ block of the 13 main-filter
 //                            scene passes (Tools\Patch-RainOverlay.ps1 -Bridge). All 0 = those shaders
-//                            return their input untouched. (claimed after verifying NO writer existed:
+//                            return their input untouched. (no other writer:
 //                            d3dx.ini [Present] writes only x and x4, no ShaderFixes file read 4.y-4.w)
-//     5.xyzw      x5..w5     wanted HUD: level / heat / flash / alpha   lcudrive (2026-10-24),
+//     5.xyzw      x5..w5     wanted HUD: level / heat / flash / alpha   lcudrive,
 //                            BridgePublishWanted only; read by ShaderFixes\wanted_hud.hlsl
-//                            (player 1's meter since 2026-11-14)
-//     6.xyzw      x6..w6     PLAYER 2's wanted HUD, the same four       lcudrive (2026-11-14),
+//                            (player 1's meter)
+//     6.xyzw      x6..w6     PLAYER 2's wanted HUD, the same four       lcudrive,
 //                            (6.z: + 8 while player 2 is in the game -  BridgePublishWanted2 only;
 //                            the layout flag)                           wanted_hud.hlsl, wanted_banner.hlsl
-//                            (claimed after verifying NO writer existed: d3dx.ini sets only
+//                            (no other writer: d3dx.ini sets only
 //                             x7 = 0 up there, no ShaderFixes file read slot 6)
 //     7.x                    x7=0 size forcer                   NOT OURS
-//     7.y                    WEATHER: gust 0..1 (the storm's slant and speed)   lcudrive (2026-11-18),
+//     7.y                    WEATHER: gust 0..1 (the storm's slant and speed)   lcudrive,
 //                            BridgePublishWeather only (d3dx.ini sets only x7, at launch / F10)
 //     7.z / 7.w              BUSTED FADE: player 1's / player 2's black, as a deadline on the 0.x clock
-//                            lcudrive (2026-11-18, busted1), BridgePublishBustFade only; read by
+//                            lcudrive (busted1), BridgePublishBustFade only; read by
 //                            ShaderFixes/busted_fade.hlsl (0 = nothing drawn)
-//     8.xyzw / 9.x           [backrooms1] BACKROOMS: fades P1 / P2, flags, seconds, players - lcudrive (2026-11-19),
+//     8.xyzw / 9.x           [backrooms1] BACKROOMS: fades P1 / P2, flags, seconds, players - lcudrive,
 //                            BridgePublishBackrooms only; read by ShaderFixes/backrooms_fx.hlsl. 9.w = the size
 //     9.y / 9.z              [br4] BACKROOMS goal + per-player HUD bits (backrooms_model.h ShaderOut.goal / .hud) -
 //                            the same writer, the same sentinel; 0 = nothing drawn
 //                            sentinel 246813.75 from ShaderFixes/backrooms_fx.ini (nothing written without it).
 //                            (10.xyzw / 11.x = gfx1 lens block, 11.w its sentinel - gfx.h writes those itself.)
 //     18.xyzw-21.xyz         RAIN3: camera pos + valid, screen x + look, screen y, forward; 21.w sentinel 53197.8125 -
-//                            lcudrive (rain3.h, 2026-11-27) only after reading the sentinel back; 20.w = rain3b drop size x density
+//                            lcudrive (rain3.h) only after reading the sentinel back; 20.w = rain3b drop size x density
 //                            ([weather] rain_drop_size / rain_density, packed size*100*1000 + density*100)
-//     24.xyzw-25.xyz         TAXIUI: the Frantic Fares HUD overlay (taxiui.h, 2026-11-27); 25.w sentinel from
+//     24.xyzw-25.xyz         TAXIUI: the Frantic Fares HUD overlay (taxiui.h); 25.w sentinel from
 //                            ShaderFixes/taxiui_fx.ini
-//     22.xyzw / 23.xy        GUESTHUD: players 3/4 badges - fourp.h HudPublish (four1 cut 29, 2026-11-27);
+//     22.xyzw / 23.xy        GUESTHUD: players 3/4 badges - fourp.h HudPublish (four1);
 //                            23.z width/height; 23.w sentinel 41927.375 from ShaderFixes/guesthud_fx.ini
 //     26.xyzw                GUESTHUD row: 26.x players 3/4 hearts packed (hp3 + 16 max3 + 256 hp4 + 4096 max4),
-//                            26.yz the stud total / 100000 and % 100000 - fourp.h HudPublish (cut 30); 26.w sentinel
+//                            26.yz the stud total / 100000 and % 100000 - fourp.h HudPublish; 26.w sentinel
 //                            41927.625 from ShaderFixes/guesthud_fx.ini (nothing written without it)
 //  The write API below has no index parameter on purpose: it writes a fixed field list
-//  and structurally cannot reach 0.x, 0.z, 0.w or anything at index 4+. The
-//  two-clocks desync taught this project what happens when two writers share a channel
-//  by convention instead of by construction - so here it is by construction.
+//  and structurally cannot reach 0.x, 0.z, 0.w or anything at index 4+. Each
+//  slot has exactly one writer function, so two writers cannot share a slot by accident.
 //
-//  THE SELF-MATCH TRAP (a real one, found on paper before it bit)
-//  --------------------------------------------------------------
+//  THE SELF-MATCH TRAP
+//  -------------------
 //  The scan looks for two exact odd floats sitting at components .z/.w of a 16-aligned
 //  float4. If this module stored those sentinel bit patterns anywhere in ITS OWN memory
 //  - a params struct on the heap, two locals spilled adjacently on the scanning thread's
-//  stack (stacks are committed private RW and get scanned!) - the scan could find
+//  stack (stacks are committed private RW and are scanned) - the scan could find
 //  itself and lock onto a pointer that never reaches the GPU. Three defences, layered:
 //  (a) params carry the sentinels as DOUBLES (different byte pattern than the float);
 //  (b) the comparison constants are held XOR-masked and the mask is applied to the
@@ -104,29 +102,29 @@
 //  ----------------------------
 //  The scan steps 16 bytes, assuming vec.data() is 16-aligned. XMFLOAT4 itself is only
 //  4-aligned, but x64 operator new returns 16-aligned blocks, so element 0 lands on a
-//  16 boundary in practice. If a build ever violates that, the scan parks and the
-//  documented fallback applies (note 12: rebuild 3Dmigoto with a shared-memory reader,
-//  ~30 lines, we control the binary) - the failure mode is "no bridge", never a crash.
+//  16 boundary in practice. If a build ever violates that, the scan parks (the
+//  alternative would be a 3Dmigoto build with a shared-memory reader) - the failure
+//  mode is "no bridge", never a crash.
 //
 //  THE NO-3DMIGOTO NO-OP PATH
 //  --------------------------
 //  Freshly reset state is IDLE and BridgeStep does nothing there until the caller asks
 //  for a scan - a build with bridge_enable = 0 simply never asks, and the module costs
 //  one branch per frame. If a scan IS requested and the sentinels do not exist (3Dmigoto
-//  absent, Tier-1 d3dx.ini additions not applied yet), the scan fails, retries on a
+//  absent, or its d3dx.ini lines not installed), the scan fails, retries on a
 //  cooldown, and after maxAutoScans consecutive failures PARKS until the next explicit
 //  request. Parked and idle bridges publish nothing and scan nothing.
 //
 //  COMPILES STANDALONE: MSVC, C++17, /W4 /WX clean. <windows.h> + <cstdint> only - and
 //  no sim_config.h, because this module reads no Tune at all: its one gate
 //  ([system] bridge_enable, default 0) is the CALLER's to read, exactly like
-//  enable_assists. SEH functions contain POD only (project constraint 6: no object
+//  enable_assists. SEH functions contain POD only (MSVC: no object
 //  unwinding in a __try function).
 //
 // =========================================================================================
 //
-//  INTEGRATION APPENDIX (for W3-A - terse; see plan 16 section 4 step 14)
-//  ----------------------------------------------------------------------
+//  INTEGRATION
+//  -----------
 //  CLASS GATE   None. Unlike sim_heli/sim_wing this module is NOT gated on
 //               which == 4 || 5: slot 0.y feeds the already-applied motion-blur patch
 //               for CARS, and slots 1-3 carry the focus vehicle's lamp frame whatever
@@ -148,14 +146,12 @@
 //               0x60 row3; lampHalfSpacing = measured front half-track (0 = single-
 //               track centreline / one lamp, -1 = fallback, shader default);
 //               fwd = -row2 normalised; right = row0 normalised;
-//               intensity/beam from night phase logic (Wave-4 territory -
-//               publish 0 intensity until then, which the shaders read as "lamps off").
+//               intensity/beam from the night phase logic (0 intensity = "lamps off"
+//               in the shaders).
 //  TUNE KEY     [system] bridge_enable, int, default 0 - register in the SysTune table.
-//               Fully inert until the player applies the Tier-1 d3dx.ini sentinels AND
-//               flips this key (plan 16 morning step 6 proves the pipe via motion blur).
-//  HOTKEYS      None claimed. The plan 16 section 0.3 ledger is the authority; a manual
-//               rescan chord, if ever wanted, goes through the ledger first (the F-row
-//               and numpad belong to the game/3Dmigoto).
+//               Fully inert until the d3dx.ini sentinels are installed AND this key
+//               is 1 (the motion blur on 0.y shows that the channel works).
+//  HOTKEYS      None (the F-row and numpad belong to the game / 3Dmigoto).
 //  TWO CLOCKS   The bridge exposes BridgeClock() (last verified [0].x). If vehsim ever
 //               needs day/night phase, read THAT - never a second clock. F7 skips stay
 //               coherent because there is exactly one time value in the whole system.
@@ -175,7 +171,7 @@ namespace vsim {
 // =========================================================================================
 
 // Finite by bit pattern, NOT <cmath> - /fp:fast can optimise isfinite away, and this
-// module's floats travel to a GPU where a smuggled NaN becomes a black screen tint.
+// module's floats travel to a GPU where a NaN becomes a black screen tint.
 inline bool BridgeFinBits(uint32_t bits)
 {
     return ((bits >> 23) & 0xFFu) != 0xFFu;
@@ -219,8 +215,8 @@ enum : uint32_t { kBridgeMask = 0x5AA53CC3u };
 // =========================================================================================
 //  SECTION 1 - PARAMETERS
 //
-//  Defaults ARE the deployed contract (plan 16 section 0.2 + note 12 section 4); they are
-//  parameters at all only so the harness can shrink the timings and so a future d3dx.ini
+//  Defaults ARE the deployed contract (the slot table above); they are
+//  parameters only so tests can shrink the timings and so a future d3dx.ini
 //  revision can move the sentinels without recompiling. Sentinels live here as DOUBLES -
 //  defence (a) against the self-match trap. Both chosen values are exactly representable
 //  in float (123456.78125 = 3950617 * 2^-5, 987654.3125 = 15802469 * 2^-4; both
@@ -295,7 +291,7 @@ struct BridgeState
 
     uint32_t  failedScans;       // consecutive full-scan failures
 
-    // Counters for the HUD / log lines - cheap truth for diagnostics.
+    // Counters for the HUD / log lines (diagnostics).
     uint64_t  scannedBytes;
     uint32_t  locksAcquired;
     uint32_t  verifyFailures;
@@ -321,8 +317,8 @@ inline void BridgeReset(BridgeState& s)
     s.publishes         = 0;
 }
 
-// Callable from any thread. Re-arms a parked bridge, restarts a locked one (the player
-// pressed the chord because something looked wrong - honour it).
+// Callable from any thread. Re-arms a parked bridge, restarts a locked one (an explicit
+// request always rescans).
 inline void BridgeRequestScan(BridgeState& s)
 {
     s.requestScan = 1;
@@ -331,7 +327,7 @@ inline void BridgeRequestScan(BridgeState& s)
 inline bool BridgeLockedQ(const BridgeState& s) { return s.phase == kBridgeLocked; }
 
 // The last verified [0].x - THE clock, for any vehsim-side day/night logic. See the
-// TWO CLOCKS line in the appendix: this exists so nobody ever grows a second one.
+// TWO CLOCKS line above: use this instead of a second clock.
 inline float BridgeClock(const BridgeState& s) { return s.lastClockVal; }
 
 // =========================================================================================
@@ -356,8 +352,8 @@ struct BridgeSlots
 // =========================================================================================
 //  SECTION 4 - SEH LEAF FUNCTIONS
 //
-//  Every dereference of scanned memory lives in one of these. POD locals only - project
-//  constraint 6, SEH cannot coexist with object unwinding. Each returns a tri-state:
+//  Every dereference of scanned memory lives in one of these. POD locals only - MSVC
+//  SEH cannot coexist with object unwinding. Each returns a tri-state:
 //  1 = yes, 0 = no, -1 = the page faulted (decommitted between query and touch - the
 //  scan treats a fault as "not here", the verify treats it as "pointer is dead").
 // =========================================================================================
@@ -421,7 +417,7 @@ inline int BridgeVerifyAt(uintptr_t addr,
 }
 
 // The one function that writes. Fixed field list; float indices into the array are
-// spelled as constants so a reviewer can check them against the contract table by eye:
+// spelled as constants so they can be checked against the contract table by eye:
 //   float index = float4Index * 4 + component.
 // Writes are volatile 4-byte aligned stores - atomic per float on x86; a torn 16-float
 // GROUP across the [Present] upload is the accepted one-frame glitch.
@@ -438,7 +434,7 @@ inline int BridgeWriteSlots(uintptr_t base, const float v[13])
         f[ 8] = v[5];              // 2.x  fwd
         f[ 9] = v[6];              // 2.y
         f[10] = v[7];              // 2.z
-        f[11] = v[8];              // 2.w  lampHalfSpacing   (claimed 2026-08-18, see table)
+        f[11] = v[8];              // 2.w  lampHalfSpacing   (see table)
         f[12] = v[9];              // 3.x  right
         f[13] = v[10];             // 3.y
         f[14] = v[11];             // 3.z
@@ -451,7 +447,7 @@ inline int BridgeWriteSlots(uintptr_t base, const float v[13])
     }
 }
 
-// The wanted-mode brick meter's slot (claimed 2026-10-24 by lcudrive; the array is 8 float4s
+// The wanted-mode brick meter's slot (lcudrive; the array is 8 float4s
 // because d3dx [Constants] sets x7): 5.x level 0..5, 5.y heat 0..6, 5.z evading flash 0/1,
 // 5.w alpha 0..1 - read by ShaderFixes\wanted_hud.hlsl. Its own writer, like the one above:
 // fixed indices, nothing else reachable.
@@ -472,7 +468,7 @@ inline int BridgeWriteWanted(uintptr_t base, const float v[4])
     }
 }
 
-// Player 2's brick meter (slot 6, claimed 2026-11-14 by lcudrive: co-op, a meter per player). The
+// Player 2's brick meter (slot 6; co-op, a meter per player). The
 // same four as slot 5, and 6.z carries the layout flag: + 8 while player 2 is in the game (the
 // shaders then put each player's banner on their own side). Fixed indices, nothing else reachable
 // (NEVER f[28]+ - 7.x is d3dx's size forcer).
@@ -493,7 +489,7 @@ inline int BridgeWriteWanted2(uintptr_t base, const float v[4])
     }
 }
 
-// The weather's four floats (claimed 2026-11-18 by lcudrive, weather.h): 4.y rain, 4.z overcast,
+// The weather's four floats (lcudrive, weather.h): 4.y rain, 4.z overcast,
 // 4.w mist, 7.y gust. Fixed indices, nothing else reachable: NEVER f[16] (4.x is d3dx's $rain dial,
 // rewritten by [Present] every frame) and NEVER f[28] (7.x is the size forcer).
 inline int BridgeWriteWeather(uintptr_t base, const float v[4])
@@ -574,8 +570,8 @@ inline void BridgeStep(const BridgeParams& p, BridgeState& s, uint32_t nowMs)
         {
             // Clock frozen ~2 s: 3Dmigoto stopped presenting into this buffer. Most
             // likely a reallocation left this block as a stale copy with intact
-            // sentinels - which is exactly the case a sentinel check alone cannot
-            // catch, and why the freeze detector exists.
+            // sentinels. A sentinel check alone cannot catch that case; the freeze
+            // detector does.
             s.phase  = kBridgeScanning;
             s.base   = 0;
             s.cursor = 0;
@@ -597,7 +593,7 @@ inline void BridgeStep(const BridgeParams& p, BridgeState& s, uint32_t nowMs)
             s.base              = s.candAddr;
             s.lastClockVal      = clock;
             s.lastClockChangeMs = nowMs;
-            s.failedScans       = 0;   // a lock forgives history: the park counter only
+            s.failedScans       = 0;   // a lock resets it: the park counter only
             s.locksAcquired++;         // measures CONSECUTIVE failures
         }
         else
@@ -616,7 +612,7 @@ inline void BridgeStep(const BridgeParams& p, BridgeState& s, uint32_t nowMs)
     }
 
     // ---- the budgeted VirtualQuery walk ------------------------------------------------
-    // Eligibility per note 12: committed, private, plain PAGE_READWRITE. That covers the
+    // Eligible: committed, private, plain PAGE_READWRITE. That covers the
     // CRT heap the std::vector lives in and skips images, mapped files, guard pages and
     // anything executable. Free/reserved space costs one VirtualQuery each, not a read.
     {
@@ -640,8 +636,8 @@ inline void BridgeStep(const BridgeParams& p, BridgeState& s, uint32_t nowMs)
             if (rend <= addr)
             {
                 // A region that does not advance the cursor would loop forever; step a
-                // page and let VirtualQuery re-orient. Never observed - pure paranoia,
-                // and cheaper than trusting an API at 3 a.m.
+                // page and let VirtualQuery re-orient (a guard against an endless loop;
+                // not seen in practice).
                 rend = addr + 0x1000;
             }
 
@@ -691,8 +687,8 @@ inline void BridgeStep(const BridgeParams& p, BridgeState& s, uint32_t nowMs)
 
         if (exhausted)
         {
-            // A complete pass found nothing: 3Dmigoto absent, or the Tier-1 sentinels
-            // are not in d3dx.ini yet (they are staged, not applied, until sign-off).
+            // A complete pass found nothing: 3Dmigoto absent, or the sentinels
+            // are not in d3dx.ini.
             s.failedScans++;
             s.cursor = 0;
             if (s.failedScans >= p.maxAutoScans)
@@ -715,8 +711,8 @@ inline void BridgeStep(const BridgeParams& p, BridgeState& s, uint32_t nowMs)
 //  SECTION 6 - PUBLISH
 //
 //  Verify, gate, clamp, write - in that order, every burst. Returns true only if the
-//  thirteen floats actually landed. Any failure unlocks and schedules a rescan; a bridge
-//  that cannot prove its pointer is a bridge that does not write.
+//  thirteen floats actually landed. Any failure unlocks and schedules a rescan; a pointer
+//  that cannot be verified is never written.
 // =========================================================================================
 inline bool BridgePublish(const BridgeParams& p, BridgeState& s, const BridgeSlots& v)
 {
@@ -761,11 +757,11 @@ inline bool BridgePublish(const BridgeParams& p, BridgeState& s, const BridgeSlo
     w[5]  = BridgeClampf(v.fwd[0],   -1.0f, 1.0f);
     w[6]  = BridgeClampf(v.fwd[1],   -1.0f, 1.0f);
     w[7]  = BridgeClampf(v.fwd[2],   -1.0f, 1.0f);
-    // 2.w is a valve, not a plain range: NEGATIVE means "shader #define keeps authority"
+    // 2.w is three-state, not a plain range: NEGATIVE means "shader #define keeps authority"
     // and 0 means "single-track centreline - both cones on the anchor, one lamp". A
     // straight BridgeClampf would silently promote a bike's centreline (or every
-    // fallback frame) to a 0.2 m two-lamp spacing, which is exactly the splayed-bike
-    // bug this three-state encoding exists to prevent. Only a POSITIVE measurement is
+    // fallback frame) to a 0.2 m two-lamp spacing (a bike would get two splayed
+    // beams). Only a POSITIVE measurement is
     // clamped into the contract band; the two flag values pass through exact.
     w[8]  = (v.lampHalfSpacing > 0.0f)
           ? BridgeClampf(v.lampHalfSpacing, 0.2f, 3.0f)
@@ -777,8 +773,8 @@ inline bool BridgePublish(const BridgeParams& p, BridgeState& s, const BridgeSlo
 
     if (BridgeWriteSlots(s.base, w) != 1)
     {
-        // The page died between verify and write - the narrowest possible race, and
-        // exactly why the writer is SEH-guarded too.
+        // The page died between verify and write - a narrow race; the writer is
+        // SEH-guarded for it.
         s.verifyFailures++;
         s.phase  = kBridgeScanning;
         s.base   = 0;
@@ -833,8 +829,8 @@ inline bool BridgePublishWeather(const BridgeParams& p, BridgeState& s, float ra
     return BridgeWriteWeather(s.base, w) == 1;
 }
 
-// [busted1 2026-11-18] The busted fade (7.z player 1, 7.w player 2; claimed after verifying NO writer
-// existed: d3dx.ini sets only x7, BridgeWriteWeather writes only f[29], no ShaderFixes file read 7.z / 7.w).
+// [busted1] The busted fade (7.z player 1, 7.w player 2; no other writer:
+// d3dx.ini sets only x7, BridgeWriteWeather writes only f[29], no ShaderFixes file read 7.z / 7.w).
 // Read by ShaderFixes\busted_fade.hlsl. Fixed indices, nothing else reachable (NEVER f[28], NEVER f[29]).
 inline int BridgeWriteBustFade(uintptr_t base, const float v[2])
 {
@@ -870,7 +866,7 @@ inline bool BridgePublishBustFade(const BridgeParams& p, BridgeState& s, float f
     return BridgeWriteBustFade(s.base, w) == 1;
 }
 
-// [backrooms1] The Backrooms overlay (backrooms.h, Notes 54): 8.x / 8.y the players' fades, 8.z flags, 8.w seconds in
+// [backrooms1] The Backrooms overlay (backrooms.h): 8.x / 8.y the players' fades, 8.z flags, 8.w seconds in
 // the maze, 9.x players present. Fixed indices f[32..36], written only after 9.w (f[39]) reads back the sentinel that
 // ShaderFixes\backrooms_fx.ini sets (with gfx1's d3dx.ini lines the array is 12 float4s, so f[39] is inside it).
 inline int BridgeWriteBackrooms(uintptr_t base, const float v[7])

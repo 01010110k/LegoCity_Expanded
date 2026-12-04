@@ -1,5 +1,5 @@
 // =============================================================================================
-//  garage_model.h - [garage1] the player's car garages (Notes\85). Pure: test\garage_harness.cpp runs it as is.
+//  garage_model.h - [garage1] the player's car garages. Pure: test\garage_harness.cpp runs it as is.
 //  garage.h is the engine side.
 //
 //  What a garage is: a row of BAYS (sites_model.h stands, kind car) at a verified spot, from [garage] in
@@ -99,7 +99,7 @@ struct Config
     GarageDef g[kMaxGarages] = {};
 };
 
-// The shipped garages (verified offline: Drive\staging\garage1\tools\garage_probe.py, Notes 85 section 3):
+// The shipped garages (ground and clearance checked offline):
 // the police station promenade east of the DIY row and Port Atlas' wharf. Woods West has none: its two paved
 // circles hold the life-spot data's scenery cars and route-car loop, and nothing else there passed.
 inline const char* DefaultGarage(int i)

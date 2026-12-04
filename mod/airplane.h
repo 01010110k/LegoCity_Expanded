@@ -2,9 +2,8 @@
 //  airplane.h - real aeroplanes on their own wheels (namespace fw = fixed wing). The model is
 //  plane_model.h in gearMode 1; the airport spawner is airport.h.
 //
-//  The 2026-11-13 goal: flyable aeroplanes with their own mechanics and physics - taking off and
-//  landing like an aeroplane, not a helicopter, and not looking like helicopters: a whole separate
-//  plane system with actual plane models.
+//  Flyable aeroplanes with their own flight physics: take-off and landing on wheels, separate from
+//  the helicopter code, with plane models.
 //  The game has exactly ONE winged vehicle: AIRCRAFT_ELIFANT, the white twin-jet airliner with the
 //  five-wheel gear - and the planes parked at the airport are copies of it [P: models report]. It is a
 //  CAR-class vehicle (VehicleDefCar, one DriverSeat) "rigged to taxi", so it reaches ApiVehicleCar::
@@ -20,20 +19,20 @@
 //          already applies its own body forces from [P: model.h FrameUpdate].
 //    Wheel in place of WheelConstraint 0x1404DB720: free-rolling wheels with side grip and brakes
 //          (plane::GearWheelRows); never a drive motor - the stock one would hold the plane at the
-//          definition's Max Velocity [P: Notes\20 §1, Notes\23 §1].
+//          definition's Max Velocity [P].
 //    Spin / Drag: skipped (no donut yaw; the stock linear drag is a FORCE that would survive every
 //          write and hold a plane near 15 u/s [I: physics report]); the model's drag replaces it.
 //    Post  after Update: this frame's wheel rays -> plane::Update.
 //          ON THE WHEELS (any wheel down, or up < 0.05 s): nothing writes the velocity. The car's own
-//          gravity (integrated inside Update, Notes\23 #1), springs and wheel joints stay; lift comes
+//          gravity (integrated inside Update), springs and wheel joints stay; lift comes
 //          in as a force and unloads the springs, so the plane lifts off when the wing carries it.
 //          The rotation at Vr is a pitch rate about the rear wheels' contact (bike.h's wheelie
 //          recipe, plane::GearRotate).
 //          IN THE AIR (no wheel down for 0.05 s): the proven plane.h recipe - the velocities from
 //          before Update plus the model's, written after it, which discards the engine's gravity
-//          step, FlightAlign, the jump and the collision hop [P: Notes\23 §0-§2, Notes\28]; the
+//          step, FlightAlign, the jump and the collision hop [P]; the
 //          model's own gravity (veh+0x2EC) is the only one. And the flipped timer veh+0x554 = 0, or
-//          a bank past 45 deg held 2 s takes LCGeneric's periodic flipped damage [I: Notes\23 §3].
+//          a bank past 45 deg held 2 s takes LCGeneric's periodic flipped damage [I].
 //  Damage: collisions are the game's own car damage (OnCollision 0x140194760: 1 / 2 / 4 points at
 //  0.3 / 0.6 / 0.8 x the definition's Max Velocity [P]), so Max Velocity goes from the shipped 5
 //  (a 4 u/s bump destroys it) to [airplane] max_velocity in the plane's own definition (DefTick);
@@ -43,17 +42,17 @@
 //  and the empty plane glides down with the throttle shut (UnoccupiedPre / Post).
 //  Co-op: everything per player lives in Ctx (SwapP2); the frame scratch is shared (one Update at a
 //  time on the game thread).
-//  The landing gear (2026-11-14): the HORN in the air is the gear lever (plane::GearSwitch; the horn is
+//  The landing gear: the HORN in the air is the gear lever (plane::GearSwitch; the horn is
 //  the byte the game's own horn update reads, [veh+0x368]+0x35 / +0x36 [P: 0x1404C6D90 -> 0x1404C03B0 /
 //  0x1404C03C0], or the controller's LB / left-stick click read directly - the game's Horn_1 / Horn_2
-//  [P: Notes\37 3.3]; the horn sound is left alone). Gear up = less drag (plane_model.h). With the
+//  [P]; the horn sound is left alone). Gear up = less drag (plane_model.h). With the
 //  gear up the wheels must not carry the plane: the suspension's force this frame is F = wheel+0x120
 //  along wheel+0x100 at the contact wheel+0xD0, applied through ApplyForceAtPoint [P: 0x1404DAB30,
 //  0x1404DB232..0x1404DB26B] - the wheel hook, which runs right after it, applies the opposite force
 //  (the same call, the same point) scaled by how far up the gear is, and gives the tyre rows only the
 //  load that is left. So the hull's own collision shapes meet the ground: a belly landing. Nothing of
 //  the wheel, its definition or the ray is written. Per player (Ctx.gear); down on every boarding.
-//  What is DRAWN (2026-11-14: retracting wheels, spinning propellers):
+//  What is drawn (retracting wheels, spinning propellers):
 //  WheelVisual below. The car class draws each wheel mesh on its wheel joint, and poses that joint in the
 //  post-physics pass from wheel+0x50 - the wheel's matrix in the vehicle's space, written by the per-wheel
 //  update and read by nothing but the joint modifier [P: 0x1404DA57D writes, 0x1404DA160 reads; phase
@@ -63,7 +62,7 @@
 //  the propeller hubs and the visual spin angle wheel+0x128 is ours. Physics never sees either: the ray,
 //  the contact, the spring and the ContactJoint use wheel+0x10 / +0xD0.. and the rest matrix. The
 //  Elifant's gear LEGS are part of its hull mesh and stay drawn (a shipped model: not overridden).
-//  2026-11-15 (the landing gear of the two new planes did not move): with the planes3 PATCH.DAT the
+//  Pegasus and ThunderRoc: with the planes3 PATCH.DAT the
 //  Pegasus' and the ThunderRoc's wheels AND legs are meshes of wheel joints (plane::GearPartFor); those
 //  joints' whole matrix is ours every frame - gear down at the anchor, gear up inside the hull - and
 //  their roll angle wheel+0x128 is held at 0, so a leg never rolls with its wheel (those wheels do not
@@ -72,7 +71,7 @@
 // =============================================================================================
 #pragma once
 #include "plane_model.h"
-#include "planefx_model.h"              // [planefx1] what a flown plane publishes for its sound and trails (pure; Notes 105)
+#include "planefx_model.h"              // [planefx1] what a flown plane publishes for its sound and trails (pure)
 
 namespace fw {
 
@@ -80,10 +79,10 @@ namespace fw {
 static const uintptr_t CTRL_HORN = 0x35, CTRL_HORN_B = 0x36;   // bytes of the working input block: the horn buttons held
                                             // [P: 0x1404C03B0 / 0x1404C03C0, called from the horn update 0x1404C6D90]
 static const uintptr_t WHL_SPRINGDIR = 0x100;   // vec3: the direction the suspension force is applied along [P: 0x1404DB04E, 0x1404DB23D]
-static const uintptr_t VEH_FLIPT = 0x554;   // float, s not upright (+dt, cap 10, else 0) [P: Notes\23 §7 order];
-                                            // the player's periodic damage while >= 2 s [LIKELY: Notes\23 §3]
+static const uintptr_t VEH_FLIPT = 0x554;   // float, s not upright (+dt, cap 10, else 0) [P];
+                                            // the player's periodic damage while >= 2 s [LIKELY]
 // eng::VEH_FLAGS7 bit0 = fc6 bit7 (all wheels airborne) of the previous frame, i.e. FlightAlign ran in
-// THIS Update's base part (it is gated on fc6 bit7 before 0x1404E0D30 moves it) [I: Notes\23 §6 / §7]
+// THIS Update's base part (it is gated on fc6 bit7 before 0x1404E0D30 moves it) [I]
 // The chase camera (MechVehicles slot 49, 0x1406CAD00) re-reads these from [veh+0x358] on every call [P]:
 static const uintptr_t DEF_OFF[7] = {
     0x174,          // Max Velocity: OnCollision's damage ladder, the camera's speed blend [P]
@@ -208,10 +207,10 @@ static uint32_t        g_hornT = 0;
 static volatile bool   g_releaseReq = false;     // unhook: give the definition back, then stand down
 static bool            g_lodOff = false;         // force_lod1 did not stick once: off for the session
 static const uintptr_t BODY_FLAGS = 0xC0;        // bit5 = not integrated (frozen: parked / asleep)
-                                                 // [I: body+0xC0 per Notes\18's probe fields; Notes\23 #14/#15]
+                                                 // [I: body+0xC0]
 
 // ---------------------------------------------------------------------------------------------
-//  The vehicle-only boundary blockers (Dyno group 4, Notes\27 §5: real contact walls for every
+//  The vehicle-only boundary blockers (Dyno group 4: real contact walls for every
 //  ApiVehicle; whether the city has any is [U]) - ignored by the plane while it flies or glides, as
 //  heli.h BoundaryMask does for the flown helicopter; given back on the wheels, on a stand-down and on
 //  `[` / unhook / a fault, always from inside that plane's own Update. On the wheels it stays stock:
@@ -250,7 +249,7 @@ static void Mask(void* veh, bool on)
 // ---------------------------------------------------------------------------------------------
 // The decisions are pure and harness-tested (plane::DefAdopt / DefApply / DefGiveBack); this is only
 // the reading and writing around them.
-// One record per definition (2026-11-14: several models may stand at the airport - Elifant, Pegasus,
+// One record per definition (several models may stand at the airport - Elifant, Pegasus,
 // ThunderRoc - each with its own VehicleDefCar; planes of one model share theirs).
 struct DefRec { plane::DefHold h; void* ptr; uint32_t seen; };
 static DefRec   g_defs[4] = {};                   // ptr == nullptr = free
@@ -487,10 +486,10 @@ static bool Pre(void* veh, int player, const Config& cfg, bool armed, float lv0[
     const bool frozen = PtrOk(body0) && (At<uint8_t>(body0, BODY_FLAGS) & 0x20);
     // Reduced simulation (sim LOD 5: far from / not seen by a camera - player 2's helicopter was seen
     // there, heli.h): the car part of Update - suspension, wheel joints, steering - runs only at LOD 1
-    // [P: Notes\22 §1], so on the wheels there is no ground. In the air nothing of it is needed: fly on
+    // [P], so on the wheels there is no ground. In the air nothing of it is needed: fly on
     // (velocity writes). Holding it at 1 (force_lod1, OFF by default) is an experiment: +0xEF8 belongs to
     // the life-state machine 0x1404BEE70, whose park / unpark freeze the body or snap the velocity
-    // [P: Notes\23 #15] - so only at LOD 5, on the wheels or within 5 u of the last ground contact (the
+    // [P] - so only at LOD 5, on the wheels or within 5 u of the last ground contact (the
     // touchdown needs the wheel rays), never a frozen body, and off for the session the first time it
     // does not stick (Post).
     const bool nearGround = !air || g.hEst < 5.0f;
@@ -871,7 +870,7 @@ static void Post(void* veh, int player, const float lv0[3], const float av0[3], 
     // ---- the writes ----
     if (destroyed)
     {
-        // our own touchdown damage just destroyed it: the game's destruction owns it now - no velocity,
+        // this file's touchdown damage just destroyed it: the game's destruction code handles it - no velocity,
         // no RPM, the boundary bit back
         Mask(veh, false);
         g.st.primed = 0; g.lastValid = false;
@@ -913,7 +912,7 @@ static void Post(void* veh, int player, const float lv0[3], const float av0[3], 
         if (!g_f.steerRan && g_f.force)
         {
             // the steer hook did not run this Update: the force after it - still integrated by the
-            // solver [I: Notes\20 §4]
+            // solver [I]
             ApplyGroundForce();
             if (!g.fallbackLogged) { g.fallbackLogged = true; Log(">>> airplane: the steer hook did not run - ground forces applied after the update\n"); }
         }
@@ -963,7 +962,7 @@ static bool UnoccupiedPre(void* veh, const Config& cfg, float lv0[3], float av0[
         // The player's context is live (CarThunk swapped player 2's in). Their plane updates without
         // them: they got out (the stock car exit). Flying when they did [U: whether the game lets you out
         // of a car in the air at all] - the parachute (chute.h, character-side) and the glide. (2 s, not
-        // the spec's 0.3: a margin for an exit animation the length of which is [U]; Pre flies on through
+        // 0.3 s: a margin for an exit animation the length of which is [U]; Pre flies on through
         // it in the air, with the controls centred, until the vehicle ref lets go.)
         void* cv = CtxVehicle();
         if (cv == veh) return false;
@@ -1110,7 +1109,7 @@ static void WheelVisRestore(VisRec& r, void* veh, const char* why)
 }
 
 // The skid byte of every wheel (wheel+0x1B0, written by 0x1404DA930 inside Update, read by the marks / smoke /
-// sound passes after it [P: Notes\36]) from plane::PlaneSkid, for the plane a player is flying. caller: SEH.
+// sound passes after it [P]) from plane::PlaneSkid, for the plane a player is flying. caller: SEH.
 static uint32_t g_skidTdTick = 0;
 static void SkidWrite(void* veh, const Config& cfg, bool flying)
 {

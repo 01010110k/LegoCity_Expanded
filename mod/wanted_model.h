@@ -1,10 +1,10 @@
 // =============================================================================================
-//  wanted_model.h - the wanted level itself (Notes\34). Pure: numbers in, the level out, so
+//  wanted_model.h - the wanted level itself. Pure: numbers in, the level out, so
 //  test\wanted_harness.cpp runs it as is. wanted.h turns the level into police pursuits.
 //
 //  * Heat 0..5.99 from crimes; the level is its whole part, the next brick fills with the rest.
 //    Each brick is harder to earn than the last: a crime counts 1 / (1 + levelDamp x level)
-//    (2026-11-13: ten pedestrians in 26 s had made five bricks). A crime no police saw counts
+//    (without the damping ten pedestrians in 26 s make five bricks). A crime no police saw counts
 //    x unseenMul and can't take you past unseenCap (witnesses phone in a brick, not a manhunt).
 //    Heat under one brick fades away while you're not wanted.
 //  * The police need a moment to find you: traffic police only join once they pass near you, so
@@ -12,7 +12,7 @@
 //  * Once seen, losing every pursuer for evadeBase + evadePerLevel * level seconds drops ONE
 //    level (GTA's flashing bricks), and the countdown starts over for the next.
 //  * On foot near a police officer who is on foot too, now and then one fires his grapple: a
-//    tie-up. Never from inside a car (2026-10-25: a shot needs an officer outside his vehicle
+//    tie-up. Never from inside a car (a shot needs an officer outside his vehicle
 //    to fire it), and only a small chance (the rope is the rare case): up
 //    close they mainly fight you with the game's own melee (wanted_officers.h). Down - tied, or knocked
 //    down in the fight - with the police right there (an officer or a car) for arrestS, or stopped
@@ -21,18 +21,18 @@
 //  * A mission or side mission running its own pursuit (a record that isn't ours), or a story
 //    mission, stands it down to 0 at once: wanted mode never fights a script.
 //  * After a bust nothing counts for graceS: the police still ramming your stopped car, the trip
-//    to the station, and a head start once you're there (the 2026-10-25 test re-wanted you before
+//    to the station, and a head start once you're there (without it you can be wanted again before
 //    the loading screen). The grace runs on game time, so a loading screen doesn't use it up.
-//  * On the water (police boats, 2026-11-13): the boats come out once you've been on the water a
+//  * On the water (police boats): the boats come out once you've been on the water a
 //    moment and go home after a while back on land (WaterLatch). A swimmer can't be rammed, stunned
-//    or tied (the chase AI only rams a target in a vehicle, Notes\33 §1.5; the gadgets need you on
+//    or tied (the chase AI only rams a target in a vehicle; the gadgets need you on
 //    your feet), so without a rule of its own swimming would be immune: a MANNED police boat
 //    alongside you (boatRange) for boatArrestS is BUSTED - the boat and its officer are the cause
 //    you can see. Stopped in your own boat, a police boat alongside counts like a car at your door.
 //  * Which police units run at which level (kUnits / WantUnit), and how long a police helicopter
-//    alone can hold the level (HeliHold) - both pure, both harness-tested (2026-11-13).
+//    alone can hold the level (HeliHold) - both pure, both unit-tested.
 //  * Co-op: a State per player, and the police shared out between the wanted players (PickPrimary /
-//    SplitUnits, 2026-11-14).
+//    SplitUnits).
 // =============================================================================================
 #pragma once
 #include <cstdint>
@@ -197,8 +197,8 @@ inline void Update(const Params& p, State& s, const Input& in, Output& o)
             }
         }
         // The arrest. On foot: down (tied, or knocked down) with an OFFICER ON FOOT at your side - he cuffs
-        // you, and that takes arrestS; a police car merely parked nearby arrests nobody (2026-11-11: the cause of
-        // an arrest has to be visible - a tie with a car 4 u away was a bust 1 s later).
+        // you, and that takes arrestS; a police car merely parked nearby arrests nobody (the cause of
+        // an arrest has to be visible: without this, a tie with a car 4 u away is a bust 1 s later).
         // In a vehicle: stopped, with a police car or an officer at the door, for carArrestS (in your
         // own boat, a police boat alongside counts too). In the water: a police boat alongside, boatArrestS.
         // (boatNear is only ever set while you're on the water, so a boat at a quay can't arrest a car.)
@@ -232,7 +232,7 @@ inline void Update(const Params& p, State& s, const Input& in, Output& o)
 //  The water latch: are the police boats out? On after startS straight on the water (in a boat,
 //  or swimming), off after lingerS straight on land. A jump off a jetty or a dip mustn't launch
 //  boats - each one takes a traffic-manager vehicle slot, and a boat weighted in while you're on
-//  land is a boat wasted (Notes\33 §1, the 24-vehicle cap) - and stepping onto a pier for a moment
+//  land is a boat wasted (the 24-vehicle cap) - and stepping onto a pier for a moment
 //  mustn't call them off. t > 0: seconds on the water; t < 0: seconds on land. Returns true when
 //  `on` changed this step.
 // ---------------------------------------------------------------------------------------------
@@ -254,10 +254,10 @@ inline bool WaterStep(WaterLatch& w, bool wet, float dt, float startS, float lin
 }
 
 // ---------------------------------------------------------------------------------------------
-//  The police per level: MaxInstances of each model at levels 0..5 (Notes\33 §7.3; no Bastion yet,
+//  The police per level: MaxInstances of each model at levels 0..5 (no Bastion yet,
 //  and the helicopters are no traffic unit: wanted_heli.h spawns and flies them outside the pursuit
 //  records). wanted.h starts one pursuit record per unit that WantUnit says should run. The PM's
-//  pursuit list holds FOUR records and AddPursuit silently drops a fifth (Notes\33 §1.3,
+//  pursuit list holds FOUR records and AddPursuit silently drops a fifth (
 //  0x1406FCB70) [P], so no level may ever want more than kMaxRecords units - test\wanted_harness.cpp
 //  walks every combination. At level 3 on the water Squaddie + Trooper + Dasher + Drifter fill it; at
 //  4-5 the motorbikes - which can't follow you onto the water - give their record to a second boat,
@@ -301,7 +301,7 @@ inline bool WantUnit(int u, int level, bool boatsUp, bool minnow, bool boat2Bad)
 }
 
 // ---------------------------------------------------------------------------------------------
-//  Co-op (2026-11-14: each player has their own wanted level, so one can be wanted and not the
+//  Co-op (each player has their own wanted level, so one can be wanted and not the
 //  other). Each player has a State of their own; the police are one force - the PM's four pursuit
 //  records, one target each - so they are shared out between the wanted players, a whole unit (one
 //  police model) to one player:
@@ -376,7 +376,7 @@ inline void SplitUnits(const int level[2], int primary, const bool boatsUp[2], b
         }
     }
     // Never more police in all than one player can have (level 5 at sea, the most WantUnit fields):
-    // every one of them takes a traffic-manager vehicle slot (Notes\33 §1, the 24-vehicle cap). Over
+    // every one of them takes a traffic-manager vehicle slot (the 24-vehicle cap). Over
     // it - only the primary at 5 on land with the other at 4-5 at sea - the biggest unit gives one up.
     int budget = 0;
     for (int l = 1; l <= 5; ++l)
@@ -401,7 +401,7 @@ inline void SplitUnits(const int level[2], int primary, const bool boatsUp[2], b
 }
 
 // ---------------------------------------------------------------------------------------------
-//  The police helicopters' share of the pursuers (2026-11-13 review). A helicopter that has you in
+//  The police helicopters' share of the pursuers. A helicopter that has you in
 //  sight counts as a pursuer - while it watches, the countdown can't start - but on its own only for
 //  holdS: it flies 36 u/s, every car and bike tops out near 17, and there's no line-of-sight test
 //  (no ray cast is researched), so without a limit levels 4-5 could never be shaken off on land.
@@ -425,7 +425,7 @@ inline int HeliPursuers(HeliHold& h, int ground, int watching, float dt, float h
 }
 
 // ---------------------------------------------------------------------------------------------
-//  The ray gun as a crime (2026-11-14). The game keys its bolt types (stuff\BoltTypes.txt) by a
+//  The ray gun as a crime. The game keys its bolt types (stuff\BoltTypes.txt) by a
 //  hash of their name - FNV-1 from 0x811C9DC5, lower case folded to upper, each char sign-extended
 //  (0x1402D9DD0) - in the bolt system's type table; a bolt's type id is its row. The ray gun fires
 //  "legoBolt"; "LaserCannon" is its twin (same hit reaction). The grapple, the paint and chicken
@@ -457,7 +457,7 @@ inline bool ShotThenWrecked(uint32_t shotMs, uint32_t nowMs, uint32_t windowMs)
 }
 
 // ---------------------------------------------------------------------------------------------
-//  Traffic that flees a chase (2026-11-15, Notes\46 §1 item 8: the cut Vehicle.DriverlessFlee;
+//  Traffic that flees a chase (the game's unused Vehicle.DriverlessFlee;
 //  wanted_flee.h is the engine side). While a player at `minLevel` or more drives at `speedMin` u/s or
 //  faster, the manned civilian cars within `radius` of them break off and race away from them - one
 //  new car every `every` s at most, `maxCars` at once - for `holdS` s, or until `awayU` from that

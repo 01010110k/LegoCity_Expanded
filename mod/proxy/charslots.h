@@ -1,16 +1,16 @@
 // =============================================================================================
-//  charslots.h - the engine's character-definition registry: 0x400 -> 0x800 definitions (Notes 80).
+//  charslots.h - the engine's character-definition registry: 0x400 -> 0x800 definitions.
 //
 //  At start-up (LoadPermData_Main, call 0x140A33196) LegoCharacters (*0x1417EBD38) counts every character
 //  definition the loaded projects list (the .cpj "Char Def" lists: minifigs, and the mod's DIY cars / planes /
 //  animals), CLAMPS the count to 0x400 (0x140835DAE / 0x140835DBA) and builds two heap arrays of that size
 //  (+0x118: 8 B per definition, *0x141C7CBA0: 0x278 B per definition). Definitions past #1024 are silently
-//  never registered. The modded game registers 1,005 (lcudrive census, 11-27), so 19 are left.
+//  never registered. The modded game registers 1,005 (lcudrive census), so 19 are left.
 //
 //  Only five more places assume 1,024: three `cmp idx, 0x3FF; ja` bounds in front of the lookups
 //  (0x14079FDEF, 0x1407A02E4, 0x14088A385), and the clamp's two immediates. The arrays are sized from the
 //  count, a definition keeps its index as a signed 16-bit value (entry+8), and no 10-bit mask, 0x400-sized
-//  static or stack array, or save table indexed by definition was found (Notes 80 §2). The patch also fixes the
+//  static or stack array, or save table indexed by definition was found. The patch also fixes the
 //  lookup's off-by-one (0x140835035 `jg` -> `jge`: index == count read one entry past the table).
 //
 //  Code immediates only, no new memory. It runs from the proxy's DllMain like levelslots.h (any time before

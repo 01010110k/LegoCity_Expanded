@@ -2,7 +2,6 @@
 //  weapons_model.h - [weapons] the pure logic (no game memory): parameters, the weapon table, the cycle and
 //  fire buttons, the melee combo, the hit tests (segment against a sphere / a car's box), the auto-aim, the
 //  shot pool and the budgets. weapons.h does the engine calls; test\weapons_harness.cpp checks this file.
-//  Notes 99.
 // =============================================================================================
 #pragma once
 #include <cmath>
@@ -55,7 +54,7 @@ struct Params
     float range           = 45.0f;  // u: a gun shot's reach (the game's bolt also ends on a wall)
     float auto_aim_deg    = 12.0f;  // a target within this cone of your facing is aimed at (0 = straight ahead)
     float auto_aim_range  = 30.0f;  // u
-    float muzzle_height   = 0.15f;  // u above the shooter's capsule centre (about the hips; weapons2)
+    float muzzle_height   = 0.15f;  // u above the shooter's capsule centre (about the hips)
     float muzzle_ahead    = 0.12f;  // u ahead along the facing
     int   muzzle_fix      = 1;      // the game's bolt starts where we say (bolt+0x128 rewritten after the fire call)
     float target_up       = 0.5f;   // u above a pedestrian's feet: his chest, the aim point and the hit sphere's centre
@@ -257,7 +256,7 @@ inline Weapon NextWeapon(Weapon w, int allowed)
 
 // ------------------------------------------------------------------------------------------ melee combo
 // Hits within combo_window count up; the breakHits-th one breaks apart (a charged swing is a moderate throw,
-// it does not break: weapons2).
+// it does not break).
 struct Combo { int n; double t; };
 inline bool ComboHit(Combo& c, double now, bool charged, int breakHits, const Params& p)
 {
@@ -382,7 +381,7 @@ inline V RocketThrow(V off, const Params& p)
     return V{ h.x * 14.0f * f, 3.0f + 5.0f * f, h.z * 14.0f * f };
 }
 
-// The death block Damage hands to the Kill core (0x14079AD00, Notes 99 section 2.4): 0x38 bytes. heading = the
+// The death block Damage hands to the Kill core (0x14079AD00): 0x38 bytes. heading = the
 // u16 angle from the attacker to the victim (atan2(dx, dz) * 10430.4, as Damage computes it at 0x14079D3ED).
 #pragma pack(push, 1)
 struct DeathBlock

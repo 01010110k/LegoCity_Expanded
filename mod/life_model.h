@@ -1,10 +1,9 @@
 // =============================================================================================
-//  life_model.h - the ambient life director's choices (Notes\40). Pure: the moment in, the next
+//  life_model.h - the ambient life director's choices. Pure: the moment in, the next
 //  street scene out, so test\life_harness.cpp runs it as is. life.h casts and plays the scenes.
 //
-//  2026-10-25: an overhaul of the NPCs' routines and behaviours in general, towards GTA-like
-//  street life: beach parties, jogging groups, occasional fights, people having
-//  conversations, etc. Every few seconds, while there's room in the budget (scenes, people), one
+//  Street scenes: beach parties, jogging groups, occasional fights, conversations and more.
+//  Every few seconds, while there's room in the budget (scenes, people), one
 //  scene is drawn by weight. The weights follow the place (the game's 23 districts), the hour (the
 //  sun's phase), and you (on foot, driving fast). A scene type rests a while after it ran. Nothing
 //  starts during story missions or while you're wanted.
@@ -80,7 +79,7 @@ struct Ctx
     bool    onFoot = true;
     float   speed = 0.0f;      // u/s, yours (driving)
     bool    blocked = false;   // a story mission (or the Backrooms)
-    bool    wanted = false;    // a wanted level (11-30: the street goes on; no fights, thieves, fans or idle cops)
+    bool    wanted = false;    // a wanted level (the street goes on; no fights, thieves, fans or idle cops)
     int     people = 0;        // citizens in casting range
     int     cops = 0;          // cop krawlies in casting range
     float   hour = -1.0f;      // 0..24 on the game's clock (-1 = not known) - the finer daily rhythm (HourFactor)
@@ -93,11 +92,11 @@ struct Params
     float every     = 10.0f;   // s between scene starts, on average
     float rest      = 45.0f;   // s a scene type rests after it ran
     float fights    = 1.0f;    // x the arguments' weight (0 = none)
-    // [round3] NPC overhaul stage 2 (npc_glue.h Tune): x each scene's weight by the hour / weather / place (1 = as before)
+    // npc_glue.h Tune: x each scene's weight by the hour / weather / place (1 = unchanged)
     float mult[kSceneCount] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 };
 
-// Why the last Pick() started nothing (the once-a-minute status line counts these; Notes 40b §11).
+// Why the last Pick() started nothing (the once-a-minute status line counts these).
 enum PickWhy : uint8_t { kWhyWaiting, kWhyBlocked, kWhyFull, kWhyNobody, kWhyFewPeople, kWhyDrawn, kWhyCount };
 static const char* const kWhyName[kWhyCount] = {
     "waiting", "a mission / wanted level", "scene or people budget full", "nobody castable in range",
@@ -112,7 +111,7 @@ struct State
     uint8_t  why;              // PickWhy of the last call
 };
 
-// ---- who may be cast (2026-11-28, Notes 40b §11) -------------------------------------------------------
+// ---- who may be cast -------------------------------------------------------
 //  The krawlie's type record (krawlietypes.txt): its def name (the MechCharDef if set, else the CharDef:
 //  "NPC_CitizenFemale03", "Civilian_Chef", "Collect_2-14_Lifeguard") and its flags (+0x158: Male 1,
 //  Female 2, Goodie 4, Baddie 8, Creature 0x10). A person = Male or Female, not a Creature, not a Baddie,
@@ -182,7 +181,7 @@ inline float Rand(State& s)
     return (s.rng & 0xFFFFFF) / 16777216.0f;
 }
 
-// The finer daily rhythm (2026-12-01, Notes 40b §13), on top of the part of the day: the morning rush (joggers,
+// The finer daily rhythm, on top of the part of the day: the morning rush (joggers,
 // coffee queues, phone calls on the way to work), the lunch peak (chats, food queues, buskers, photos), evening
 // leisure (strolling chats, dancing, buskers), late night (people hurrying home on the phone, the odd argument,
 // the odd party) and the dead hours 2-5 (almost nothing but cops on patrol). 1 = no opinion; hour < 0 = unknown.
@@ -282,7 +281,7 @@ inline int Pick(const Params& p, State& s, const Ctx& c, float dt, int liveScene
     float w[kSceneCount], total = 0.0f;
     for (int i = 0; i < kSceneCount; ++i)
     {
-        w[i] = s.rest[i] > 0.0f || livePeople + kDefs[i].minCast > p.maxPeople ? 0.0f : Weight(p, i, c) * p.mult[i];   // [round3] * mult
+        w[i] = s.rest[i] > 0.0f || livePeople + kDefs[i].minCast > p.maxPeople ? 0.0f : Weight(p, i, c) * p.mult[i];   // * mult (npc_glue.h Tune)
         total += w[i];
     }
     s.wait = p.every * (0.5f + Rand(s)) / pace;
@@ -303,7 +302,7 @@ inline int Pick(const Params& p, State& s, const Ctx& c, float dt, int liveScene
     return sc;
 }
 
-// ---- the once-a-minute status line (2026-11-28, Notes 40b §11) -------------------------------------------
+// ---- the once-a-minute status line -------------------------------------------
 //  life.h counts what happened; every `every` s one line: the draws, the starts, the refusals by reason and
 //  the last crowd scan (krawlies seen, in the casting band, refused by type / name, not convertible, people
 //  and cops castable), and the top refusal. Cost: a few adds a tick, one Log a minute.
@@ -314,7 +313,7 @@ struct Diag
     int   why[kWhyCount] = {};
     int   off = 0;                                 // seconds life was off (lcudrive off or [life] enable = 0)
     int   scans = 0, seen = 0, band = 0, byName = 0, noTurn = 0, people = 0, cops = 0;   // the last scan
-    char  lastCast[96] = "";                      // the last cast, for the eye
+    char  lastCast[96] = "";                      // the last cast, for the log
 };
 inline void DiagScan(Diag& d, int seen, int band, int byName, int noTurn, int people, int cops)
 {
@@ -361,7 +360,7 @@ inline int DiagLine(Diag& d, char* buf, int cap)
     return n;
 }
 
-// ---- where a scene goes (2026-11-30, Notes 40b §12) ---------------------------------------------------
+// ---- where a scene goes ---------------------------------------------------
 //  The scene's seed (its lead) is drawn by weight from the castable people round the player: never nearer
 //  than 10 u (the krawlie -> character swap is not done in your face), 3x within 12-30 u, and while the
 //  player moves (dir = their unit heading on the ground) 3x ahead (within ~65 deg), 0.2x behind.
@@ -385,7 +384,7 @@ inline void Failed(State& s, int sc)
 }
 
 // ---------------------------------------------------------------------------------------------
-//  The krawlie dance party (2026-11-15, Notes\46 §1 item 1: the cut PumpUpTheKrawlieJam). life.h
+//  The krawlie dance party (the cut PumpUpTheKrawlieJam). life.h
 //  sends the game's own "DanceDance" hook to the crowd round a point; these are its two triggers.
 //
 //  PadHold: a controller chord held for `need` s fires once; it re-arms only once released.
@@ -416,7 +415,7 @@ inline bool PartyAmbient(PartyMem& m, float dt, bool there, bool blocked, float 
 inline void PartyHappened(PartyMem& m) { m.since = 0.0f; }   // the hotkey's party counts too
 
 // ---------------------------------------------------------------------------------------------
-//  The daily curve ([daylife], 2026-12-01, Notes 40b §13): how many people are out, hour by hour, by kind of
+//  The daily curve ([daylife]): how many people are out, hour by hour, by kind of
 //  place. 24 values per group (hour 0..23, linear in between, wrapping midnight), 0..2. Used for: the stock
 //  crowd (each loaded krawlie zone's capacity, life.h - only ever lowered, never above the zone's own), the
 //  street scenes (scenes: max_scenes and every), the life-spot people (village: each spot's share).

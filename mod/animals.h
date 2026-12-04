@@ -1,6 +1,6 @@
 // =============================================================================================
-//  animals.h - animals at the Wilds, the farm, the beaches and the quays (round 3, 2026-11-19,
-//  Notes\64-animals.md). The data and every decision are in animals_model.h (harness:
+//  animals.h - animals at the Wilds, the farm, the beaches and the quays.
+//  The data and every decision are in animals_model.h (harness:
 //  test\animals_harness.cpp); this is the engine side, built on exactly what spots.h does for people:
 //
 //  SPAWN    CreateAICharacter's own core 0x1406FE180 (dino.h's call, [P in game] on the T-Rex, a

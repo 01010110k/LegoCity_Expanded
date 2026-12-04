@@ -4,7 +4,7 @@
 //  test\plane_harness.cpp runs it as is.
 //
 //  The game's only winged model is AIRCRAFT_ELIFANT, the car-class airliner the airport shows parked
-//  (gearMode 1, airplane.h; corrected 2026-11-13 - Notes\18 §0 said there was no wing anywhere). The
+//  (gearMode 1, airplane.h). The
 //  four Hover AIRCRAFT_* (CLOUD, HERA, JUPITER, UFO) are a jetpack, a helicopter and two saucers,
 //  which the hover update flies on a height rail; plane.h can still fly them with this model as an
 //  opt-in (gearMode 0). Then the caller does exactly what heli.h Fly() does: snapshot the body's
@@ -36,17 +36,17 @@
 //      Wreck), and the touchdown check (sink rate, bank, nose-down / tail strike).
 //  Optional hover (UFO): an anti-gravity vertical-rate servo that fades out with airspeed.
 //
-//  Real wheels (gearMode 1, 2026-11-13, airplane.h): for a CAR-class airframe (AIRCRAFT_ELIFANT, the
+//  Real wheels (gearMode 1, airplane.h): for a CAR-class airframe (AIRCRAFT_ELIFANT, the
 //  airliner parked at the airport) the engine's own suspension and wheel joints carry it on the
 //  ground. Then the model only decides: on the wheels it hands back the aerodynamic acceleration
 //  WITHOUT gravity (out.acc: lift, drag, thrust, reverser - the caller applies m * acc as a body force;
-//  the car update integrates gravity itself, Notes\23 #1), a pitch rate for the rotation on the main
+//  the car update integrates gravity itself), a pitch rate for the rotation on the main
 //  gear (out.rotateRate), the nose-wheel angle and the wheel brake; it writes no velocity
 //  (out.writeLv = 0). In the air it is the same wing as gearMode 0 (out.writeLv = 1). Ground / air
 //  comes from the wheels (in.wheelsDown), debounced 0.05 s. gearMode 0 is unchanged, bit for bit
 //  (test\plane_regress.cpp).
 //
-//  Retractable gear (gearMode 1 with gearUpTopSpeed > 0; 2026-11-14: the horn button in flight
+//  Retractable gear (gearMode 1 with gearUpTopSpeed > 0; the horn button in flight
 //  moves it in and out, and it changes the flight speed): in.gearUp is the lever (GearSwitch
 //  below decides it: the horn toggles it in the air only), s.gearUp the gear itself, 0 = down .. 1 = up,
 //  travelling in gearTimeS. Gear DOWN is the model as it was (same numbers, bit for bit); gear UP takes
@@ -155,7 +155,7 @@ struct Params
 
 // ---- airframes ---------------------------------------------------------------------------------
 // (Which game model flies with which preset is plane.h's table and airplane.h's; the four Hover
-//  "planes" are a jetpack, a helicopter and two saucers, not aeroplanes - planes_research.)
+//  "planes" are a jetpack, a helicopter and two saucers, not aeroplanes.)
 inline Params LightPlane() { return Params(); }                         // a small propeller plane
 
 inline Params Jet()                                                     // a small jet
@@ -607,7 +607,7 @@ inline void Update(const Params& p, State& s, const Input& in, Output& out)
             // brakes: LT; parked (lever idle, standing, hands off) = the parking brake, no creep
             const bool parked = s.lever <= 0.0f && V < 0.3f && thr < 0.05f && turn == 0.0f && pull == 0.0f && yaw == 0.0f;
             out.wheelBrake = (parked || !occ) ? 1.0f : brk;
-            // backwards taxi (2026-11-15: a plane that bumped into something was easily stuck): the car
+            // backwards taxi (without it a plane that bumps into something gets stuck): the car
             // convention - stopped, the brake still held = reverse. Lever idle, no throttle, the gear down, a wheel
             // on the ground, and at rest for taxiReverseDwell with the brake held (so a braking stop from a landing
             // roll does not flow straight into backing): then a gentle push backwards up to taxiReverseSpeed and
@@ -832,9 +832,8 @@ inline void GearRotate(const float r[3], float q, const float com[3], const floa
     for (int k = 0; k < 3; ++k) { av[k] += dw[k]; lv[k] += dv[k]; }
 }
 
-// Is a plane's tyre really skidding (2026-11-15: the planes' wheels skidded on every roll because they
-// did not spin)? The game decides marks / squeal / smoke per wheel from its own spin rate, which the
-// stock drivetrain caps far below a plane's rolling speed [P: Notes\36 - the same fault the cars had], so
+// Is a plane's tyre really skidding? The game decides marks / squeal / smoke per wheel from its own spin rate, which the
+// stock drivetrain caps far below a plane's rolling speed [P; the same limit as the cars'], so
 // every take-off and landing roll "skidded". Ours: on the ground and - the first moment after touchdown (the
 // chirp), braking hard while still fast, or sliding sideways. Pure.
 inline bool PlaneSkid(bool onGround, float speed, float latSpeed, float wheelBrake, float sinceTouchdown)
@@ -845,9 +844,8 @@ inline bool PlaneSkid(bool onGround, float speed, float latSpeed, float wheelBra
     return (latSpeed < 0.0f ? -latSpeed : latSpeed) > 2.5f;
 }
 
-// A crash nothing flies away from (2026-11-15: a plane flown straight into the ground at full speed
-// took a lot to explode - the log: a 33.8 u/s hit in the air cost nothing, a belly arrival
-// sinking at 8.1 u/s cost 4 of 8). Fatal = the velocity changed by destroySpeed or more in one step (hitting
+// A crash nothing flies away from (without this, a 33.8 u/s hit in the air costs no health and a
+// belly arrival sinking at 8.1 u/s costs 4 of 8). Fatal = the velocity changed by destroySpeed or more in one step (hitting
 // a wall, the ground, the sea floor), or a touchdown sinking at half of it or more (twice and more the worst
 // landing the gear takes), or nose / tail first at destroySpeed. A wingtip scrape and a fast but flat belly
 // slide are never fatal by themselves. Pure; airplane.h takes all the health that is left.
@@ -1095,12 +1093,12 @@ inline float PropAngleStep(float angle, float rps, float dt)
     return angle >= twoPi || !(angle >= 0.0f) ? 0.0f : angle;
 }
 
-// One wheel's ContactJoint rows (semantics: Notes\20; model.h WheelConstraint):
+// One wheel's ContactJoint rows (semantics: model.h WheelConstraint):
 //   lateral: target 0, |force| <= latCap, softness latSoft (force ~ 8 * slip speed / latSoft): a tyre
 //            that holds up to mu * N sideways with a slip angle of ~alpha at the limit;
 //   long:    target 0, |force| <= longCap - a FREE-ROLLING wheel (rolling resistance) plus the brake.
 //            Never a motor: the thrust is a body force, and the stock drive motor would hold the
-//            plane at the definition's Max Velocity (Notes\20 §1, Notes\23 §1).
+//            plane at the definition's Max Velocity.
 struct WheelRows { float latCap, latSoft, longCap; };
 inline WheelRows GearWheelRows(float N, float mu, float alpha, float vLong, float rolling, float brakeMu,
                                float wheelBrake, bool brakeWheel)

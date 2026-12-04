@@ -1,6 +1,6 @@
 // =============================================================================================
-//  animals_model.h - animals at the Wilds, the farm, the beaches and the quays (round 3, 2026-11-19,
-//  Notes\64-animals.md; the herds Notes\60 section 6 proposed). PURE, the spots_model.h contract:
+//  animals_model.h - animals at the Wilds, the farm, the beaches and the quays.
+//  PURE, the spots_model.h contract:
 //  plain facts in, the actions through the caller's World, so test\animals_harness.cpp runs it as is.
 //  animals.h is the engine side.
 //
@@ -31,7 +31,7 @@
 //  Spawning: one at a time, only when the nearest player is between min_spawn and near of the herd's centre
 //  (never popping up beside anyone); nobody within far -> it goes. Story missions, lcudrive off, the
 //  Backrooms, [animals] enable = 0 -> they go, nothing new. Nothing is spawned, removed or ordered for 4 s
-//  after a player teleports (spm::Settle, the 2026-11-16 crash).
+//  after a player teleports (spm::Settle: work right after a teleport can crash the game).
 // =============================================================================================
 #pragma once
 #include <cmath>
@@ -41,7 +41,7 @@
 
 namespace anm {
 
-enum : int { kMaxHerds = 96, kMaxAnimals = 16 };   // [summit1 beauty1 2026-11-30] herds was 64 (61 used before Frostcap)
+enum : int { kMaxHerds = 96, kMaxAnimals = 16 };   // [summit1 beauty1] herds was 64 (61 used before Frostcap)
 
 // ---- what a herd does -----------------------------------------------------------------------------
 enum Beh : int { bGraze = 0, bGrazeShy, bDash, bPeck, bScuttle, bHopShore, bIdlePaddock, bSwimLake, bPerchFlyoff,

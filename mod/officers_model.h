@@ -1,15 +1,14 @@
 // =============================================================================================
-//  officers_model.h - one police officer on foot, the decisions only (Notes\38). Pure, so
+//  officers_model.h - one police officer on foot, the decisions only. Pure, so
 //  test\wanted_harness.cpp runs it as is; wanted_officers.h carries the orders out with the
 //  game's own AI.
 //
-//  Until 2026-10-25 the police never left their vehicles to pursue the player, so a
-//  stun or tie with nobody outside to fire it looked wrong; and cops walking about did not
+//  In the stock game the police never leave their vehicles to pursue the player, so a
+//  stun or tie with nobody outside to fire it looks wrong; and cops walking about do not
 //  join in on the chase. An officer here comes either out of a chasing car (GetOut first) or
 //  off the street (already on foot). While you're wanted and on foot he runs after you, and the
-//  order is renewed as you move. Up close he fights you, like the game's hostile NPCs do (the
-//  design, same day: the officers on foot mainly fight the player the way hostile NPCs would,
-//  with a small chance that one fires the grapple). Still closing in, the director may
+//  order is renewed as you move. Up close he fights you, like the game's hostile NPCs do;
+//  only rarely does one fire the grapple. Still closing in, the director may
 //  pick him to fire the grapple: he takes aim for aimS - the wind-up you can see - and the tie
 //  lands only if you're still within reach at the end. You drive off or the chase ends: he goes
 //  back to his car if it's close (Back); otherwise he's let go (Free).

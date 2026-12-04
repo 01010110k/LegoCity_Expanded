@@ -7,9 +7,9 @@
 //  replaces the file atomically (temp file in the same folder + ReplaceFileA).
 //
 //  Runs on the HOTKEY thread only (file I/O; see menu_bridge.h for the threading rules).
-//  v1: a file that cannot be written (read-only, locked, a protected folder) is a refused save -
-//  nothing is changed and the caller says so. There is no %LOCALAPPDATA% copy in v1: lcudrive does
-//  not read one at startup, so a change written there would be lost at the next launch.
+//  A file that cannot be written (read-only, locked, a protected folder) is a refused save -
+//  nothing is changed and the caller says so. Nothing is written elsewhere (e.g. %LOCALAPPDATA%):
+//  lcudrive reads only this file at startup.
 // =============================================================================================
 #pragma once
 #include <string>

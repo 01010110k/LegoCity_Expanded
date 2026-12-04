@@ -1,4 +1,4 @@
-// lcutool.cpp - the release builder's native half (Notes\70-release.md).  Build: build_native.bat.
+// lcutool.cpp - the release builder's native half.  Build: build_native.bat.
 //
 //   lcutool pool   <gameDir> <list.tsv> <out.bin>        decode stock entries (lines: arc<TAB>fi<TAB>raw<TAB>md5hex) back to back;
 //                                                        each decoded md5 must equal md5hex

@@ -1224,7 +1224,7 @@ static const StationGenreEntry kStationGenres[] = {
 };
 
 // Ctrl+Alt+; on a service station with no playlist_<id>: the station's public Spotify playlist
-// (checked 2026-11-13; their owners can change them)
+// (their owners can change them)
 static const DefaultLink kDefaultLinks[] = {
     { "bright-lights", "spotify:playlist:2TPSN1YevBfAAx2Y6gzPJ6", "KIDZ BOP Ultimate Kids Playlist", "spotify:playlist:37i9dQZF1DX8C9xQcOrE6T", "Disney Hits" },
     { "crash-radio", "spotify:playlist:6TeyryiZ2UEf3CbLXyztFA", "Classic Rock Greatest Hits", "spotify:playlist:37i9dQZF1DWXRqgorJj26U", "Rock Classics" },

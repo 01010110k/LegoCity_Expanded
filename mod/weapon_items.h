@@ -1,8 +1,8 @@
 // =============================================================================================
-//  weapon_items.h - [weapons3] the selected weapon as a real model in the player's hand, and the muzzle on its barrel
-//  (Notes 111). Included by weapons.h; needs Log, PtrOk, At, IsFin, g_base and wd::g_getLevel above it.
+//  weapon_items.h - [weapons3] the selected weapon as a real model in the player's hand, and the muzzle on its barrel.
+//  Included by weapons.h; needs Log, PtrOk, At, IsFin, g_base and wd::g_getLevel above it.
 //
-//  The game holds things through its item system [P, Notes 111 section 1]:
+//  The game holds things through its item system [P]:
 //    * an ITEM TYPE (levels\<builder level>\PlayerItemTypes.txt; 0x1D8 bytes: name hash +0x18, shoot_offset +0x4C,
 //      index +0x138, model name +0x1D0) names a special object of a loaded builder scene, the hand locator it hangs
 //      from and its carry animations. The PATCH layer guns1 adds five: LCUM_Blaster, LCUM_BlasterRifle,

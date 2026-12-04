@@ -1,8 +1,8 @@
 // =============================================================================================
-//  viewdist.h - [viewdist1 2026-11-27] how far the world is loaded in full detail.
+//  viewdist.h - [viewdist1] how far the world is loaded in full detail.
 //
 //  The streaming manager's ring pass 0x140612D90(manager) decides, for every point of interest, which map
-//  cells are wanted [P, Notes 77]:
+//  cells are wanted [P]:
 //      R1 = [mgr+0x114] * [mgr+0x118]        cells within R1 load everything they bind (full detail)
 //      R2 = 1.5 * R1                          cells within R2 load their far-view layers only
 //  +0x114 is the base radius (a cell's half size 15 x 1.11 = 16.65, written by the table builder 0x1406121C4);
@@ -20,16 +20,16 @@
 //  is within a fixed distance of its box, the float 0x141166B04 = 10.0 (one reader, 0x1406258FD) [P]. That is why
 //  those places appear so late. [gfx] area_distance = d (10 stock .. 200 units) is written into that float.
 //
-//  [four1 cut 32] Players 3 / 4 as points of interest. The wanted set is built round the POI table only (count
+//  [four1] Players 3 / 4 as points of interest. The wanted set is built round the POI table only (count
 //  0x141C6ABC0, ten 0x40-byte matrices from 0x141C6AC20, position row +0x30; the POI event handler copies the game's
-//  own points - players 1 / 2 - in and sets the count, 0x140610F90) [P, Notes 77 section 1.1]; the manager's per-POI
+//  own points - players 1 / 2 - in and sets the count, 0x140610F90) [P]; the manager's per-POI
 //  arrays (+0x128 x 8, +0x178 / +0x1A0 x 4) hold ten. So a guest far from players 1 / 2 stood on cells nobody wanted:
 //  no ground, no colliders. g_poi (set by fourp.h) hands the guests' positions over; the ring hook - which runs inside
 //  every gather, before the ring pass, the side-list pass and the per-POI cell pass - takes its own rows of the last
 //  gather off the table's end and appends the current ones (identity rotation). The count stays raised between
 //  gathers, so the manager's other POI loops see the same points the gather used.
 //
-//  [stream1 2026-11-29, Notes 95] Streaming that keeps up with flying, and fewer hitches at cell borders:
+//  [stream1] Streaming that keeps up with flying, and fewer hitches at cell borders:
 //    - the off-grid pass 0x140612CD0 (one call site 0x140610C69) is replaced. The game's own test "within 10 u of
 //      the area" only adds the area's list B - which is EMPTY in every area (top-level levels are Type 3 = list C,
 //      their _LD / _ULD are list A): so area_distance never loaded anything, the places only came in once a
@@ -53,7 +53,7 @@
 //      unloads are counted and timed into hitch.h's frame record; [stream] max_loads_per_frame (0 = no limit)
 //      can spread a burst of requests over frames.
 //
-//  [stream3 2026-11-30, Notes 95 section 7] after the 11-30 flights (pop-in under the plane, stutter):
+//  [stream3] Flying (pop-in under the plane, stutter):
 //    - every off-grid area box spans y -110 .. 90 (centre -10, half height 100), and the game's box tests are 3D: from a
 //      plane at y 120+ no area is "inside" and the distance carries the altitude, so nothing loaded under the plane until
 //      it came down. The tests now use the point with its height clamped to [stream] side_ceiling (80 u).
@@ -67,7 +67,7 @@
 //      their state histogram, and the pop-in count: cells / areas inside the full-detail view of a player whose full
 //      levels were not loaded yet, of all that came into view.
 //
-//  [stream4 2026-11-30, Notes 95 section 8] after the 00:55 flight (stutter better, mod areas still late, 30 fps spell):
+//  [stream4] Mod areas shown late, frame-rate drops while flying:
 //    - the mod's off-grid levels have no far view: every one's _ULD is the same 19,140-byte stub scene and no area binds
 //      it, while their full scenes are never distance-culled (instance clip 575 u and more). A resident full level is
 //      DRAWN only where a player's display bit says so - set inside the box or within area_distance (60). So the land
@@ -697,7 +697,7 @@ static uint64_t Unload(uintptr_t fn, void* rm, void* lvl, uint64_t r8, uint64_t 
 {
     // fast and straight, a held level is only a trail behind you: the grace shrinks to a quarter from 20 to 60 u/s
     const float f = s_fastest <= 20.0f ? 1.0f : (s_fastest >= 60.0f ? 0.25f : 1.0f - 0.75f * (s_fastest - 20.0f) / 40.0f);
-    // a burst of unloads in one frame (29 / 35 seen on 11-29) is spread: past max_unloads_per_frame the rest wait for
+    // a burst of unloads in one frame (29 - 35 have been seen) is spread: past max_unloads_per_frame the rest wait for
     // the next frame's walk (asked again there). Only while the world ticks - a loading screen unloads at once.
     if (s_sc.maxUnloads > 0 && hz::g_cur.unloads >= s_sc.maxUnloads && hz::s_ticking && hz::s_freq.QuadPart &&
         hz::Ms(hz::s_frameStart, hz::Qpc()) < 250.0) { ++s_unloadsDeferred; ++hz::g_cur.held; return 0; }
@@ -813,7 +813,7 @@ static uint64_t __fastcall Hook_Ring(uint8_t* mgr, uint64_t b, uint64_t c, uint6
     __except (EXCEPTION_EXECUTE_HANDLER) { r = nullptr; }
     stm::GraceSweep(s_grace, NowS());
     s_multNow = s_mult;
-    PoiAppend(mgr);                                  // [four1 cut 32] players 3 / 4; [stream1] look-ahead rows, the boost under the cap
+    PoiAppend(mgr);                                  // [four1] players 3 / 4; [stream1] look-ahead rows, the boost under the cap
     __try
     {
         if (r && s_stock > 5.0f && s_stock < 60.0f)
@@ -843,7 +843,7 @@ static void Init(uintptr_t base, const char* iniPath)
     g_ringPatch.replacement = reinterpret_cast<void*>(&Hook_Ring);
     if (ApplyPatch(base, g_ringPatch)) Log("view distance: [gfx] view_distance = %.2f (1.0 = the game's own; re-read every 2 s)\n", s_mult);
     else { Log("view distance: NOT available (the streaming ring pass is not where it is expected)\n"); return; }
-    // [stream1] Notes 95
+    // [stream1]
     // the ring pass's far-view factor: mulss xmm5, [rip + disp] at 0x140612DE8 reads the shared 1.5 at 0x140C1B588;
     // the displacement is pointed at a float of ours (near the exe, so a 32-bit displacement reaches it)
     {

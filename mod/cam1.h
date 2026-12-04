@@ -1,6 +1,6 @@
 // =============================================================================================
 //  cam1.h - [cam1] the vehicle / flight follow camera: a free right stick, a drift back only after an idle delay,
-//  and a floor under the camera's pitch (Notes 112). Needs (before it): Log, g_base, PtrOk, At, g_unhooked,
+//  and a floor under the camera's pitch. Needs (before it): Log, g_base, PtrOk, At, g_unhooked,
 //  g_inFlight, hooks.h (CallPatch), engine.h (eng::), jetpack.h (jp::Find, jp::JP_STATE), PlayerVehicle /
 //  Player2Vehicle. Pure logic: cam1_model.h.
 //
@@ -28,7 +28,7 @@ static const uintptr_t REQ_DT = 0x4C, REQ_MOVING = 0x48, REQ_OVERRIDE = 0x49, RE
 static const uintptr_t PROF_PAN_AUTO = 0x44, PROF_USER = 0x4C, PROF_MOVING = 0x50;
 static const uintptr_t PAD_RX = 0x58, PAD_RY = 0x59;
 
-// The code these offsets were read from, checked before the call site is patched [P] (Notes 112 section 2).
+// The code these offsets were read from, checked before the call site is patched [P].
 static const struct { uintptr_t rva; uint8_t n; uint8_t b[10]; } kSig[] = {
     { 0x8F28DB, 5,  { 0xF3, 0x0F, 0x5C, 0x43, 0x4C } },                         // subss xmm0, [rbx+0x4C]   (dt)
     { 0x8F28EC, 7,  { 0x48, 0x8B, 0x83, 0xF0, 0x00, 0x00, 0x00 } },             // mov rax, [rbx+0xF0]      (profile)
@@ -76,7 +76,7 @@ static double NowS()
 }
 
 // The player p's jetpack flight is on: the add-on exists (climbing, hovering, or spent and still in the air: it is
-// deleted on landing, Notes 30 section 1.4). Cached 100 ms - jp::Find walks the character's add-ons.
+// deleted on landing). Cached 100 ms - jp::Find walks the character's add-ons.
 static bool JetpackOn(int p)
 {
     const DWORD now = GetTickCount();
@@ -94,7 +94,7 @@ static bool JetpackOn(int p)
 }
 
 // The player p sits in a vehicle (lcudrive's PlayerVehicle / Player2Vehicle), cached 250 ms: for a vehicle whose
-// camera does not come through the vehicle override (req+0x49 = 0; the helicopter is unproven, Notes 82 section 6).
+// camera does not come through the vehicle override (req+0x49 = 0; the helicopter is unproven).
 static DWORD s_vehAt[2] = {};
 static bool  s_vehOn[2] = {};
 static bool InVehicle(int p)

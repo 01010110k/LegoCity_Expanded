@@ -1,6 +1,6 @@
 // =============================================================================================
 //  subdist_model.h - [subdist1] the pure part of subdist.h (no engine access; tested by
-//  test\subdist_test.cpp). Notes 88.
+//  test\subdist_test.cpp).
 //
 //  FindSub(x, z)       -> the first sub-district box holding (x, z) (sdt::kSubs, smallest first), or -1.
 //  Places              one id space for "which district am I in": a stock district d (0..21) is d,

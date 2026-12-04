@@ -1,6 +1,6 @@
 // =============================================================================================
 //  poolwatch.h - [stationfix] watch the streaming manager's request-node pool; [streamfix] GROW it.
-//  The model, the crash analysis and the header layout: poolwatch_model.h. Tests: test\poolwatch_test.cpp.
+//  The model, the crash analysis and the header layout: poolwatch_model.h (unit-tested).
 //
 //  pw::Tick(where) runs on the game thread: at the end of every world update ("world") and from the pause
 //  menu's HasRow ("pause" - the pause update asks it every frame, so it also runs in the frame that accepts
@@ -12,8 +12,8 @@
 //                own add-chunk. Once per pool instance (a level reload that rebuilds the pool gets it again).
 //                The carved high-water and the manager's queue length are logged at 1500 / 1800 / 1901 / +2000...
 //    healthy  -> the snapshot is kept (the parent allocator, granule, chunk list)
-//    damaged  -> logged ONCE per kind with the session time. [streamfix] no longer repaired: the header repair
-//                could not undo a chunk whose used counter had already run past its end.
+//    damaged  -> logged ONCE per kind with the session time. [streamfix] not repaired: a header repair cannot
+//                undo a chunk whose used counter has already run past its end.
 //  Any exception latches pw::g_fault: the watch stops for the session, the game is not touched again.
 //  Needs (lcudrive.cpp, before it): Log, g_base, PtrOk.
 // =============================================================================================
@@ -24,7 +24,7 @@ namespace pw {
 
 static const uintptr_t RVA_STREAM_POOL = 0x1C6A770;   // *(Pool**): the streaming manager's node pool [P]
 static const uintptr_t RVA_STREAM_MGR  = 0x1C6A768;   // *(Mgr**): the manager itself (+0x140 = queued requests)
-// [streamfix] the pool's identity and the engine calls used to grow it [P, the exe bytes 2026-11-19]
+// [streamfix] the pool's identity and the engine calls used to grow it [P, the exe bytes]
 static const uintptr_t RVA_POOL_NAME   = 0xD0AAD8;    // "LevelStreamingManager::m_RequestMemoryPool" (pool+8)
 static const uintptr_t RVA_POOL_PARENT = 0x1A5C198;   // the fixed parent allocator (pool+0x10; vt 0x140C990F0, slot 0 = fail)
 static const uintptr_t RVA_SRCPOS      = 0xC99220;    // "...NuMemory.cpp:505" - the engine's own tag for an arena chunk

@@ -1,9 +1,9 @@
 // =============================================================================================
 //  bike_model.h - stunts for the player's motorbike: wheelies, stoppies, flips and spins in the
 //  air. Pure model: plain floats in, a new angular / linear velocity out. No engine pointers, so
-//  test\bike_harness.cpp runs it as is.
+//  it can be unit-tested as is.
 //
-//  What the engine does (Notes\31): ApiVehicleBike::Update (0x1404EAFC0) keeps the bike up with
+//  What the engine does: ApiVehicleBike::Update (0x1404EAFC0) keeps the bike up with
 //  the shared orientation drive 0x1404DDBB0, called from 0x1404EB460 with per-axis gains
 //  (0, 0, 1) - it corrects ROLL only (the lean into a turn). Pitch and yaw are left to the
 //  tyres, the suspension and gravity; nothing in the stock bike ever asks for a pitch, which is
@@ -40,8 +40,8 @@ struct Params
     float stickDead     = 0.2f;    // stick travel ignored around centre
     float gripG         = 1.0f;    // the turn the tyres hold, in g: on the ground at speed the yaw
                                    // rate is held to what that allows (0 = no spin guard)
-    float spinTau       = 0.015f;  // s: how fast the guard takes back yaw past that (0.06 let the
-                                   // engine's push hold ~1.8x the limit; still spun out, 2026-10-24)
+    float spinTau       = 0.015f;  // s: how fast the guard takes back yaw past that (0.06 lets the
+                                   // engine's push hold ~1.8x the limit and the bike spins out)
 };
 
 struct State
@@ -186,8 +186,8 @@ inline void Update(const Params& p, State& s, const Input& in, Output& o)
             if (s.mode == 1)
             {
                 if (pitch > s.bestPitch + 0.009f) { s.bestPitch = pitch; s.bestT = 0.0f; } else s.bestT += dt;
-                // (8 deg short for 0.4 s: a plateau 4.6 deg short at 16 u/s set a 19 deg cap in game,
-                // with no tail strike - the rear-tyre lift below is the sure sign)
+                // (8 deg short for 0.4 s: a smaller margin, 4.6 deg at 16 u/s, set a 19 deg cap with no
+                // tail strike - the rear-tyre lift below is the reliable sign)
                 const bool plateau = e > 0.14f && s.bestT > 0.4f;
                 const bool lifted = !in.rearDown;
                 s.stallT = lifted ? s.stallT + dt : 0.0f;
@@ -202,8 +202,8 @@ inline void Update(const Params& p, State& s, const Input& in, Output& o)
     }
 
     // spin guard: on the ground at speed, no yaw faster than the tyres can carry in a turn
-    // (r = a / v). The stock bike's steering was tuned for its own 6.5 u/s; at 17 it asked for
-    // 2-3.6 rad/s - 4 g - and the bike spun out against the rider's countersteer (2026-10-24).
+    // (r = a / v). The stock bike's steering was tuned for its own 6.5 u/s; at 17 it asks for
+    // 2-3.6 rad/s - 4 g - and the bike spins out against the rider's countersteer.
     if (!air && p.gripG > 0.0f && in.vFwd > 4.0f && in.frontDown && in.rearDown)
     {
         const float rMax = Clamp(1.25f * p.gripG * 9.8f / in.vFwd, 0.3f, 4.0f);

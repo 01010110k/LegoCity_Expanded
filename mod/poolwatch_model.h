@@ -1,7 +1,7 @@
 // =============================================================================================
 //  poolwatch_model.h - [stationfix] the streaming manager's request-node pool, checked (pure, no game calls).
 //
-//  The "return to police station" crash (dumps 18312 / 7192 / 20224, 2026-11-19): GoToLevel 0x1407F25B0 ->
+//  The "return to police station" crash (seen in three crash dumps): GoToLevel 0x1407F25B0 ->
 //  0x140608C00 (unload the current level trees) -> 0x140607CD0 -> 0x140607FF0 -> 0x140608EE0 ->
 //  pool alloc 0x1402E7060(*(void**)0x141C6A770, 0x68) faults at 0x1402E70F0 reading a free-list next of 3.
 //  The pool *0x141C6A770 belongs to the streaming manager (*0x141C6A768) and only ever hands out 0x68-byte

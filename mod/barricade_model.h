@@ -1,6 +1,6 @@
 // =============================================================================================
-//  barricade_model.h - [barricade1] police roadblocks ahead of a wanted driver: the decisions
-//  (Notes 113). Pure: numbers and the road table in, places and verdicts out - test\barricade_harness.cpp
+//  barricade_model.h - [barricade1] police roadblocks ahead of a wanted driver: the decisions.
+//  Pure: numbers and the road table in, places and verdicts out - test\barricade_harness.cpp
 //  runs it as is. barricade.h is the engine side (spawning, parking, the officers, removal).
 //
 //  * The road: barricade_roads.h (generated from the installed roadtraffic.glm, road group 0 - the lanes
@@ -38,7 +38,7 @@ struct Params
     float min_speed      = 8.0f;    // u/s: you're driving away, not parked
     float ahead_min      = 130.0f;  // u along the road ahead...
     float ahead_max      = 190.0f;  // ...to this far
-    float hide_dist      = 110.0f;  // u: farther than this from a camera = not drawn (far view ~90 u, Notes 97 section 9)
+    float hide_dist      = 110.0f;  // u: farther than this from a camera = not drawn (far view ~90 u)
     float view_deg       = 80.0f;   // half-angle of a camera's cone
     float view_near      = 45.0f;   // u: this close to a camera = in view whatever the direction
     float spacing        = 220.0f;  // u between two roadblocks

@@ -1,5 +1,5 @@
 // =============================================================================================
-//  ragdoll.h - [ragdoll] people thrown by cars and blasts, tumbling, landing, getting up (Notes 90 section 5).
+//  ragdoll.h - [ragdoll] people thrown by cars and blasts, tumbling, landing, getting up.
 //
 //  The engine has no free ragdoll for minifigures [P]: DynoRagDoll / RagDollState are animation-authored
 //  (a RagDoll trigger inside an anim), the Lego PhysicsLaunch context is registered with a handler that
@@ -18,7 +18,7 @@
 //  Never: a character flagged invulnerable (0x59: mod spawns, scripted moments) unless it is our own turned
 //  pedestrian, anyone dead / in a vehicle / not standing in Default, anything during a story mission (default).
 //
-//  physics = 1 (Notes 90 section 7): the flight is a rigid body (ragdoll_phys.h), three places per frame, all in
+//  physics = 1: the flight is a rigid body (ragdoll_phys.h), three places per frame, all in
 //  the character's own update (MechCharacter slot 65 -> tail 0x14049FCF0) [P static]:
 //    the sweep  0x14049F5B5 `call 0x140AB7A00` (lcudrive's Hook_CharSweep, shared with ptero.h): our velocity
 //               into phys+0xF0 right before the swept move (the world's collision), the shortfall read after;
@@ -78,7 +78,7 @@ static const uintptr_t RVA_KHIT_ANGLE = 0x116BD84;                 // u32: the h
 static const uintptr_t FN_SETVEL = 0x670030, FN_FORCEANIM = 0x66E6A0, FN_HEADING = 0x66F720, FN_ONGROUND = 0x66BD20;
 static const uintptr_t FN_TESTFLAG = 0x66B8E0, FN_SETFLAG = 0x66F6C0;
 static const uintptr_t ID_JUMPING = 0x116AD34, ID_FALLING = 0x116AD80, ID_SWIMMING = 0x116ACFC;
-static const uintptr_t ID_TAKEHIT = 0x117DB74, ID_TAKEHIT_CITY = 0x100E5B8;   // the hit reaction a blast / punch starts (Notes 32 2.2)
+static const uintptr_t ID_TAKEHIT = 0x117DB74, ID_TAKEHIT_CITY = 0x100E5B8;   // the hit reaction a blast / punch starts
 static const int FLAG_TAKENODAMAGE = 0x39;
 static const char* const kTumble[] = { "Knockdown_Flikflak", "Knockdown_flipover", "Knockdown_spin", "Knockdown_Rollover" };
 
@@ -99,7 +99,7 @@ static rgm::Budget   g_budget = {};
 static uint32_t      g_rs = 0x2545F491u;
 static int           g_anim[4] = { -2, -2, -2, -2 };
 static uint32_t      g_thrown = 0;
-// players 3 / 4 (four1): the main session points this at its guests once four1 is merged; nullptr = none
+// players 3 / 4 (four1): points at the guest players' list when one is set; nullptr = none
 static uint8_t* (*g_guest)(int i) = nullptr;
 static const char* volatile g_stage = "";                           // what the PM update was doing (the fault line says it)
 static rgm::Diag     g_diag = { 0, 12 };                             // refusals / take-overs said, the first 12 of the session
@@ -170,7 +170,7 @@ static double g_cool[4] = { 0, 0, 0, 0 };
 struct Pend { bool on; float v[3]; double due; float c[3]; double deadline; bool own; };   // own = in / bailing from the blown car
 static Pend g_pend[4] = {};                                          // a blast's player throws, after the game's own hit reaction
 
-// ---- spots.h's people (the villages, 2026-11-30, Notes 51 §10) --------------------------------------------
+// ---- spots.h's people (the villages) --------------------------------------------
 //  Thrown by cars and blasts as the players are (no turn: they are characters already), lying / getting up as a
 //  pedestrian does, then handed back standing - spots.h gives them no orders meanwhile (sp::g_heldElsewhere =
 //  Managed) and walks them back to their point after. Each throw holds its own watch (spots may remove him).
@@ -383,7 +383,7 @@ static bool StartPhysics(Throw& s, rgm::V3 v, const CarInfo* car, const float* b
     uint8_t* inst = At<uint8_t*>(ch, CH_ANIM);
     uint8_t* pose = PtrOk(inst) ? inst + 0x100 : nullptr;
     // The pivot: the capsule's centre (phys y sits -[phys+0x13C] above the feet: 0x140AB7870 copies y + [+0x13C] as the
-    // model origin), else the skeleton's hips (bind pose - read 0.11 u on 11-28: too low), else the ini's body_*.
+    // model origin), else the skeleton's hips (bind pose: reads about 0.11 u, too low), else the ini's body_*.
     const float capC = -At<float>(phys, PH_FEET);
     const float hip = pose ? HipHeight(ch, pose) : -1.0f;
     const bool fromCap = rgp::BodyFromHips(s.pp, capC);
@@ -516,8 +516,8 @@ static bool Launch(uint8_t* ch, rgm::V3 v, bool ped, bool player, const wd::SP* 
 }
 
 // ragdollfix2: our released pedestrians walk off as characters ("Convert To Pedestrian") and keep their place in the AI
-// avoidance table until the game turns them back into the crowd - with no limit they crowded traffic out of the table
-// (12-03 12:16: 64/64, characters 18 - 27 against 4 - 14 before). Each one is watched until he is gone (or walk_max s),
+// avoidance table until the game turns them back into the crowd - with no limit they filled it (64 of 64 places)
+// and crowded traffic out. Each one is watched until he is gone (or walk_max s),
 // and counts against max_turned with the thrown ones.
 struct Walker { wd::SP watch; double t0; };
 static Walker g_walk[2 * rgm::kMaxThrows] = {};
@@ -562,7 +562,7 @@ static const char* CrowdWhyNot(uint8_t* k)
 }
 
 // The main engine heap MEM1 (exe+0x1A4E5F0): free bytes 0x1402DB1A0 and the largest block 0x1402DB280, the two
-// figures its out-of-memory report prints [P, the 11-29 dump]. A pedestrian is turned into a character only with
+// figures its out-of-memory report prints [P, from a crash dump]. A pedestrian is turned into a character only with
 // heap_min_mb in the largest block, and under heap_soft_mb only while fewer than heap_tight_peds turned pedestrians
 // are held (a turn allocates kilobytes: the character object 0xE20 B and small parts). rgm::HeapGate's answer.
 static int HeapRoom(uint64_t* largestMB)
@@ -821,7 +821,7 @@ static void CarHitsPlayers(void* pm, float dt)
     const double now = Now();
     for (int i = 0; i < 4 + spm::kMaxPeople; ++i)
     {
-        const bool ext = i >= 4;                                         // 4.. = spots.h's people (11-30)
+        const bool ext = i >= 4;                                         // 4.. = spots.h's people
         if (ext ? !p.pedestrians : !p.players) continue;
         uint8_t* ch = ext ? SpotChar(i - 4) : PlayerChar(i);
         double& cool = ext ? g_coolX[i - 4] : g_cool[i];
@@ -1139,7 +1139,7 @@ static const char* DodgeWhyNot(uint8_t* k, char* info, size_t n)
     return no;
 }
 
-// ---- the real car dodge (11-29 evening) ----
+// ---- the real car dodge ----
 // The krawlie's handler for a vehicle message (hook type 0x141C75F20, dispatcher 0x1400ADBF0 -> 0x1400AD790)
 // measures the distance^2 from the vehicle: < 0.0156 = the run-over 0x1400ACB80 (our crowd hook), 4 .. 6.25 =
 // 0x1400AC8B0, > 6.25 = **0x1400AE640** (call at 0x1400AD836): while he walks (contexts 0x1417FDF84 / FDA8 /
@@ -1259,7 +1259,7 @@ static void TakeHits()
         }
         else
         {
-            // turn_fail 0 (ragdollfix 12-03): he falls over (the stock knock-down) rather than hopping over the car
+            // turn_fail 0: he falls over (the stock knock-down) rather than hopping over the car
             const bool leap = !x.blast && p.overflow && p.turn_fail && PtrOk(x.k) && !(At<uint16_t>(x.k, 0xD2) & 0xD) && !CrowdWhyNot(x.k);
             Say("a pedestrian (%s) not turned: %s%s", what, no, x.blast ? "" : leap ? " - a leap instead" : " - the stock knock-back after all");
             if (leap) { g_stage = "take hits: leap"; Leap(x.k, x.v[0], x.v[2]); ++g_cnt[rgm::rHeap]; }
@@ -1293,8 +1293,8 @@ static BlastOut Blast(const float* c)
         for (int i = 0; i < 4; ++i)
         {
             uint8_t* ch = PlayerChar(i);
-            // (11-29: a player in the car, or in the stock bail-out just before the wreck blows, was skipped here -
-            //  not standing in Default. Now anyone inside the radius is held until he is out and then thrown.)
+            // (a player in the car, or in the stock bail-out just before the wreck blows, is not standing in
+            //  Default: anyone inside the radius is held until he is out and then thrown.)
             if (!PtrOk(ch) || !(At<uint8_t>(ch, 0x320) & 1) || reinterpret_cast<wd::DeadFn>(g_base + wd::FN_DEAD)(ch) || Managed(ch)) continue;
             const rgm::V3 off{ At<float>(ch, 0xA8) - c[0], At<float>(ch, 0xAC) - c[1], At<float>(ch, 0xB0) - c[2] };
             const bool own = InVehicle(ch) || !wd::IsIn(ch, wd::CTX_DEFAULT);
@@ -1681,7 +1681,7 @@ static void LimbsBody(uint8_t* inst, uint8_t* pose)
 static void __fastcall Hook_Limbs(uint8_t* inst, float dt, uint8_t* pose)
 {
     InterlockedIncrement(&g_inFlight);
-    Fn<LimbsOrigFn>(FN_LIMBS_ORIG)(inst, dt, pose);                     // the stock step first: ours is the last word
+    Fn<LimbsOrigFn>(FN_LIMBS_ORIG)(inst, dt, pose);                     // the stock step first: ours is written last
     if (g_nPhys && !g_physFault)
     {
         __try { LimbsBody(inst, pose); }

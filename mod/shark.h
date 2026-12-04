@@ -1,10 +1,10 @@
 // =============================================================================================
-//  shark.h - the rare shark: engine glue (Notes\61). shark_model.h decides; this file watches the
+//  shark.h - the rare shark: engine glue. shark_model.h decides; this file watches the
 //  two players and gates the game's own deep-water rule per player.
 //
 //  How the stock shark works (exe sha256 624fed07..., TimeDateStamp 0x591B08C3) [P unless marked]:
 //    stuff/game.txt: surface 18 "Sharks!" = turn_on "deep" turn_on "unsafe" -> terrain type 18 has
-//    flag 0x100000 in the 36-byte table 0x14117D2C4 (the only type that has it, read live 11-25).
+//    flag 0x100000 in the 36-byte table 0x14117D2C4 (the only type that has it, read live).
 //    SwimmingContext (vtable slots 7 and 14: 0x140688190 and 0x140688370) calls, at 0x1406882EE and
 //    0x1406886A3, the deep-water timer 0x140688B00 (rcx = the context, rdx = the MechCharacter,
 //    xmm2 = dt): if his ApiCharacterLak (mc+0x258) has a floor (+0x200) and the terrain type under
@@ -13,10 +13,10 @@
 //    CanDrown 0x14068A7A0 (one caller, 0x1407956F2, in the swimming update) puts him in the
 //    Drowning context (id at 0x14116AD50) once [ctx+0x78] > 2.0 (0x14116AD48): the shark, ~2 s
 //    after he swims out over deep water. The game then respawns him.
-//  NOT the decision (the 11-19 mistake, found 11-25): LegoCityFloating slot 42 / 0x14096A090 and
+//  NOT the decision: LegoCityFloating slot 42 / 0x14096A090 and
 //    the level float deadly_deep_water 0x141C9D708. That function takes the old game-object body,
-//    never a MechCharacter (mc+0x1F90 is 0 on both live players); in 38 hooked sessions it was
-//    never once asked about a player, while the timer above drowned them every time.
+//    never a MechCharacter (mc+0x1F90 is 0 on both live players); hooked, it is
+//    never asked about a player, while the timer above drowns them every time.
 //  The hook: both call sites of the timer -> DeepTimer below. For anyone who is not one of the two
 //  players, or over shallow water, or while the model allows it: the game's own timer. For a player
 //  over deep water whom the model does not allow: [ctx+0x78] = 0, exactly what the game writes over
@@ -67,7 +67,7 @@ static bool            g_saidNoObs = false;
 static bool            g_saidGate[2] = { false, false };
 static void* volatile  g_world = nullptr;
 
-// optional warning cue (no stock cue is callable yet - Notes 61 §4); set by lcudrive.cpp if one is wired
+// optional warning cue (no stock cue is callable yet); set by lcudrive.cpp if one is wired
 static void (*g_onWarn)(int player) = nullptr;
 
 static float Rnd01()

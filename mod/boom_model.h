@@ -2,7 +2,6 @@
 //  boom_model.h - the explosion pass's pure logic (no game memory): parameters, falloffs, the
 //  shove a nearby car gets, the camera shake a player gets, the extra bursts' layout and the
 //  chain-reaction budget. boom.h does the engine calls; test\boom_harness.cpp checks this file.
-//  Notes 90.
 // =============================================================================================
 #pragma once
 #include <cmath>

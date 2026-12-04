@@ -8,7 +8,7 @@
 //    a track        ->  its values voted (the first counts most), then, when the tags settle
 //                       nothing: its album, its album artist, a genre word in its folder names,
 //                       a stable per-artist coin for "Pop/Rock", soundtracks and Christmas to pop
-//    a station      ->  ai | library | service | talk, with the fallbacks of spec v1 section 2
+//    a station      ->  ai | library | service | talk, with fallbacks (ResolveSource below)
 // =============================================================================================
 #pragma once
 #include <cstdint>
@@ -765,7 +765,7 @@ inline void ParseM3u(const std::string& text, const std::string& baseDir, std::v
     }
 }
 
-// ---- the station's music source (spec v1 section 2) --------------------------------------------------
+// ---- the station's music source ---------------------------------------------------------------------
 enum SrcWhy : uint8_t {
     SW_AI, SW_AI_NONE, SW_AI_TOGGLE, SW_LIB_GENRE, SW_LIB_PLAYLIST, SW_LIB_SHORT_TALK, SW_LIB_SHORT_AI, SW_LIB_OFF,
     SW_SCAN, SW_APP, SW_APP_OFF_LIB, SW_APP_OFF_TALK, SW_TALK, SW_TALK_STATION,

@@ -1,5 +1,5 @@
 // =============================================================================================
-//  kbm.h - [kbm1] keyboard-and-mouse controls (Notes 82). Needs (before it): Log, g_base, PtrOk, At,
+//  kbm.h - [kbm1] keyboard-and-mouse controls. Needs (before it): Log, g_base, PtrOk, At,
 //  g_cfgBuf / g_cfgIdx, g_unhooked, g_inFlight, PlayerVehicle / Player2Vehicle, mdl::KeyDownInGame,
 //  pad::g_gamePorts, rd::g_gameSeen, hooks.h (CallPatch), engine.h (eng::), UpdateFn.
 //
@@ -16,7 +16,7 @@
 //     each frame the engine post-processes every input device's pad (0x1402E7F70, one call site 0x1402E8EEE,
 //     pads *0x141A97F90 stride 0xA0, device index = slot) - the call is retargeted: the game's routine first,
 //     then for the mouse's device (10 = KeyboardMouse1) the mouse's motion since the last frame is written
-//     as that pad's right stick (kbm_model.h LookStep / Combine). No second mouse reader, no cursor tricks.
+//     as that pad's right stick (kbm_model.h LookStep / Combine). No second mouse reader; the cursor is not moved.
 //     Live only with the game in front, not paused (the game's paused byte), and the world updating (the
 //     population manager ran in the last 300 ms: menus, the map, loading screens stop it).
 //  3. CAMERA DISTANCE CYCLE. V (cam_key) for the keyboard player, D-pad Up held 0.5 s (cam_pad) for any player:
@@ -68,7 +68,7 @@ static volatile LONG s_fault = 0;
 static kbmm::Look s_look = {};
 static LARGE_INTEGER s_qpf = {}, s_last = {};
 static bool s_clipped = false, s_saidLive = false, s_saidPads = false;
-static int   s_dev = -1, s_devCfg = -999;                   // the pad the mouse feeds (fix 2)
+static int   s_dev = -1, s_devCfg = -999;                   // the pad the mouse feeds
 static DWORD s_devAt = 0;
 static int  s_lastWsLog = -1;
 
@@ -135,7 +135,7 @@ static void WsVehicle(void* veh, kbmm::Kind kind, int player)
         kbmm::Pedals p = { At<float>(src, eng::CTRL_THROTTLE), At<float>(src, eng::CTRL_REVERSE),
                            At<float>(src, eng::CTRL_BRAKE), At<float>(src, eng::CTRL_HANDBRAKE) };
         if (in.fwdKey && !in.chord && in.active && (in.kind != kbmm::kBoat || c.ws_boat) && (in.kind != kbmm::kBike || c.ws_bike))
-        { s_wsVeh = veh; s_wsAt = GetTickCount(); }                // the copy hook raises the working throttle too (fix 2)
+        { s_wsVeh = veh; s_wsAt = GetTickCount(); }                // the copy hook raises the working throttle too
         if (!kbmm::WsApply(c, in, p)) return;
         At<float>(src, eng::CTRL_THROTTLE) = p.thr;
         At<float>(src, eng::CTRL_REVERSE) = p.rev;
@@ -153,7 +153,7 @@ static void WsVehicle(void* veh, kbmm::Kind kind, int player)
     }
 }
 
-// [fix 2] After the game's control copy (src -> working, 0x1404AC720) of the vehicle WsVehicle just served: W in the
+// After the game's control copy (src -> working, 0x1404AC720) of the vehicle WsVehicle just served: W in the
 // working block too (the copy drops a source throttle in the stick-direction drive mode). Three call sites: the car's,
 // the bike's and the boat's vslot 0x310 (0x1404E08B9, 0x1404EB2C9, 0x1404ED054).
 static void __fastcall Hook_CtrlCopy(void* veh)
@@ -264,7 +264,7 @@ static void MousePad(uint8_t* pad)
     At<float>(pad, PAD_FRX) = r.fx; At<float>(pad, PAD_FRY) = r.fy;
 }
 
-// once, the first time the mouse's pad comes by: every device pad's port and connected flag (the test plan reads it)
+// once, the first time the mouse's pad comes by: every device pad's port and connected flag (logged)
 static void SayPads()
 {
     s_saidPads = true;
@@ -305,7 +305,7 @@ static int  s_camMode[4] = {};                       // 0 = the game's own, 1 ..
 static kbmm::CamBlend s_camCur[4] = { { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 }, { 1, 0, 0 } };
 static double s_camAt[4] = {};                       // when each blend last stepped (QPC s)
 static DWORD  s_camReqSeen[2] = {};                  // GetTickCount: player p's chase camera made a request
-static bool   s_camNoDist[2] = {};                   // its last request had no distance (fix 2: moved on the view copy)
+static bool   s_camNoDist[2] = {};                   // its last request had no distance (moved on the view copy)
 static int    s_camKindSaid[2] = {};
 static kbmm::Hold s_camHold[4] = {};
 static bool   s_camKeyWas = false;
@@ -378,7 +378,7 @@ static uint64_t __fastcall Hook_CamReq(void* cam, void* req)
                 s_camReqSeen[p] = GetTickCount();
                 const kbmm::CamBlend& b = CamBlendFor(p);
                 const float d0 = At<float>(req, REQ_DIST);
-                s_camNoDist[p] = !(d0 > 0.0f);                       // fix 2: no distance of its own -> the view fallback
+                s_camNoDist[p] = !(d0 > 0.0f);                       // no distance of its own -> the view fallback
                 if (s_camMode[p] && s_camKindSaid[p] != (s_camNoDist[p] ? 2 : 1))
                 {
                     s_camKindSaid[p] = s_camNoDist[p] ? 2 : 1;
@@ -430,7 +430,7 @@ static void CamCopyShift(void* dst)
         float eye[3] = { e[0], e[1], e[2] };
         if (s_camNoDist[best])
         {
-            // a request with no distance of its own (fix 2): the whole preset about the player
+            // a request with no distance of its own: the whole preset about the player
             if (b.scale == 1.0f && b.height == 0.0f && b.side == 0.0f) return;
             uint8_t* ch = players[best];
             const float f[3] = { At<float>(ch, 0xA8), At<float>(ch, 0xAC) + 1.0f, At<float>(ch, 0xB0) };
@@ -488,7 +488,7 @@ static void __fastcall Hook_PadPost(void* pad)
         {
             const KbmConfig& c = g_cfgBuf[g_cfgIdx].kbm;
             uint8_t* pads = *reinterpret_cast<uint8_t**>(g_base + RVA_PADS);
-            // which pad (fix 2): re-picked once a second from the connected flags, logged when it changes
+            // which pad: re-picked once a second from the connected flags, logged when it changes
             const DWORD tk = GetTickCount();
             if (tk - s_devAt > 1000 || s_devCfg != c.mouse_device)
             {
@@ -527,7 +527,7 @@ static void Install(uintptr_t base)
         g_padPatch.replacement = reinterpret_cast<void*>(&Hook_PadPost);
         if (!ApplyPatch(base, g_padPatch)) Log("[kbm] mouse camera NOT installed (the pad call site)\n");
     }
-    // fix 2: the three control-copy calls (all must resolve to 0x1404AC720; the tilt constant must be where we read it)
+    // the three control-copy calls (all must resolve to 0x1404AC720; the tilt constant must be where we read it)
     {
         static const uint8_t kTilt[7] = { 0x0F, 0x2F, 0x1D, 0x82, 0x44, 0x7F, 0x00 };   // comiss xmm3, [0x140CA0DB4]
         bool ok = std::memcmp(reinterpret_cast<const void*>(base + 0x4AC92B), kTilt, 7) == 0;

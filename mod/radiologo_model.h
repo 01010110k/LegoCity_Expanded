@@ -1,5 +1,5 @@
 // ============================================================================
-//  radiologo_model.h - the radio logo overlay, the pure part (radiologo1, 2026-11-19, Notes 35).
+//  radiologo_model.h - the radio logo overlay, the pure part (radiologo1).
 //  No Windows, no game memory: test\radiologo_harness.cpp drives every function here.
 //
 //  The overlay: when the radio changes station (or comes on as you get into a vehicle) the station's logo shows in

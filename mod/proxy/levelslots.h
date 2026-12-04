@@ -1,5 +1,5 @@
 // =============================================================================================
-//  levelslots.h - the engine's level table: 0x800 -> 0x1000 slots (Notes 74).
+//  levelslots.h - the engine's level table: 0x800 -> 0x1000 slots.
 //
 //  Every level (each levels.txt entry at start, and up to four more per map cell that streams in) takes one
 //  slot of a fixed table for as long as it exists. The stock game registers 1,493 levels and has ~555 slots
@@ -58,7 +58,7 @@ static bool SwitchedOff(HINSTANCE self)
     return GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES;
 }
 
-static unsigned char* g_twinNew = nullptr;   // the new twin (for the test harness and the curious)
+static unsigned char* g_twinNew = nullptr;   // the new twin (for tests and diagnostics)
 
 static int ApplyTo(unsigned char* base)
 {

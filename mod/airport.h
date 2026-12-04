@@ -1,15 +1,13 @@
 // =============================================================================================
-//  airport.h - real planes waiting at the airport (the staged airport file of
-//  2026-11-13; its decisions moved to airport_model.h so the harness can run them - same behaviour).
+//  airport.h - real planes waiting at the airport (the decisions are in airport_model.h).
 //
-//  The goal: the plane spawns at the airport, and takes off and lands like an aeroplane, not a
+//  Purpose: the plane spawns at the airport, and takes off and lands like an aeroplane, not a
 //  helicopter. The airport (NY_Airport, cells A 19..21 x B 3..6) has NO runway
 //  in its data - no runway material, no long strip. The only straight flat run that ends in open
 //  air is the north quay apron: y 1.64 the whole way (KdTerrain), from the vehicle-theft garage
 //  fence at x 141 to the quay edge at x 209.6 (the last 25 u a pier, the dock basin to the south),
 //  and open sea beyond (the hover probe reads the sea surface at y 0.3 out there). So that is the
-//  runway: take off toward +x (out to sea), land toward -x (in from the sea). Numbers and obstacles:
-//  planes_stage\airport\airport_layout.json.
+//  runway: take off toward +x (out to sea), land toward -x (in from the sea).
 //
 //  What this does, from cPopulationManager::Update after the original (the system phase, as
 //  wanted.h; never from a vehicle update):
@@ -23,8 +21,7 @@
 //    * Ctrl+Alt+F (the hotkey thread only sets a request): bring the plane back to the threshold;
 //    * which way a fresh plane faces is checked on the tick it is parked (the facing goes through
 //      SpawnAIVehicle's own construction): off the runway -> faded and respawned turned, twice at most.
-//  Several planes (2026-11-14: more than one flyable plane at the airport, where there had been only
-//  one): [plane] airport_count of them (default 3, 1..6), one per stand of airport_model.h's table -
+//  Several planes: [plane] airport_count of them (default 3, 1..6), one per stand of airport_model.h's table -
 //  stand 0 is the runway start above, the others are apron stands south of the quay. Every stand is a
 //  Slot here: its own weak ref, state, pin, facing watchdog and model name ([plane] airport_models, one
 //  per stand; a name the game does not know, or one neither [airplane] nor [plane] flies, falls back to
@@ -32,7 +29,7 @@
 //  call per world update, one preload outstanding); a stand is not filled while a player or another
 //  airport plane stands on it; Ctrl+Alt+F goes to every stand (the plane a player sits in and the ones
 //  on their stands stay; every other stand gets a fresh one), one beep for the lot.
-//  Engine limits [P: Notes\33 1.8 / 2.2]: a script-registered vehicle (registerAsScript = true) is on
+//  Engine limits [P]: a script-registered vehicle (registerAsScript = true) is on
 //  the population manager's script list, outside the traffic pool - no MaxInstances entry is needed
 //  (Aircraft_Elifant has none: it is in no pool) and the traffic pass never culls or counts it against
 //  MaxActive 24; what remains is the 0x80 vehicles of the level's ApiVehicleManager (status 7 = full:
@@ -75,7 +72,7 @@ static const uintptr_t FN_SPAWN = 0x6FE560, FN_PARK = 0x194170, FN_REFPOOL0 = 0x
                        FN_NAMEHASH = 0x251FE0, FN_PINADD = 0x2324B0, FN_PINFIND = 0x2328F0, FN_PINDEL = 0x22E5B0;
 template <class F> static F Fn(uintptr_t rva) { return reinterpret_cast<F>(g_base + rva); }
 
-// ---- the runway (the north quay apron; airport_layout.json) and the stands (airport_model.h) -----
+// ---- the runway (the north quay apron) and the stands (airport_model.h) -----
 static const float kEdgeX = 209.6f;                         // the quay edge on the centre line (57 u from the nose)
 
 // One stand's plane. SpawnAIVehicle: row2 = -facing, so the NOSE points along the facing sent.

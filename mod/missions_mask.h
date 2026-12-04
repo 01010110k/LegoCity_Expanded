@@ -3,7 +3,7 @@
 //  Needs config.h (Config). Pure: the hotkey thread builds the live Config as the raw (as-loaded)
 //  one with these switches at 0, exactly as if the ini said so - every feature then stands down
 //  through its own, already-tested "switched off" path (the one the Mod Options menu uses). Taking
-//  the mask away = the raw Config again. Notes\68-missions.md section 4 (the classification).
+//  the mask away = the raw Config again.
 // =============================================================================================
 #pragma once
 #include "missions_model.h"

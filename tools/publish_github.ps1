@@ -1,5 +1,5 @@
 <#
-    publish_github.ps1 - publish a release built by make_release.py to GitHub (Notes\70-release.md).
+    publish_github.ps1 - publish a release built by make_release.py to GitHub.
 
     DRY RUN BY DEFAULT: it only prints the commands it would run. Nothing is created, pushed or uploaded
     unless you pass -Go. The repository is created PRIVATE unless you pass -Public.
@@ -9,7 +9,7 @@
         .\publish_github.ps1 -Repo MOD_NAME -Go                  # really do it (private repo)
         .\publish_github.ps1 -Repo 01010110k/LegoCity_Expanded -Existing -Go   # push into the existing public repo
 
-    Needs: gh (GitHub CLI) logged in, git. Reads D:\release_out\repo and D:\release_out\LCUMod-<version>.
+    Needs: gh (GitHub CLI) logged in, git. Reads <OutRoot>\repo and <OutRoot>\LCUMod-<version>.
 #>
 [CmdletBinding()]
 param(

@@ -1,6 +1,6 @@
-// mapzoom.h - [map1] the city map zooms out to the whole world (Notes 102).
+// mapzoom.h - [map1] the city map zooms out to the whole world.
 //
-// How the map zooms [P exe, Notes 102 section 3]:
+// How the map zooms [P exe]:
 //   views     view[p] = *(*(*(0x1417EBC90) + 0x138) + 0x1770 + 8 p), p = 0, 1 (0x140241DD0, loop at 0x1402516E2)
 //   C         view + 0xB0: +0x40 the CommonMapParams copy, +0x9C the per-map (mapsettings.txt) struct
 //   W         C + 0x100 = view + 0x1B0, the map widget; Z = *(W + 0x1C0) the zoom object
@@ -21,9 +21,9 @@
 //             margin_x / margin_y   the pan clamp margins (stock 0.02 / 0.1; 0 = every edge reachable, centred)
 //             minimap_speed  1 = keep the minimap's stock zoom-out per speed whatever `far` is
 //             pan_reach  1 = the map's magnifying glass can reach every point of the map at every zoom and heading
-//                      (independent of `enable`; Notes 102 section 10). Why: the glass is the view centre, and the
+//                      (independent of `enable`). Why: the glass is the view centre, and the
 //                      pan clamp (0x14022C310 -> bounds +0x188..+0x194, applied by 0x14022B310 / 0x14022B390) keeps
-//                      it 1 - (half the ROTATED screen's extent) - margin from every edge. Our map frame grew 630 u
+//                      it 1 - (half the ROTATED screen's extent) - margin from every edge. The mod's map frame grew 630 u
 //                      north and 630 u west, so Cherry Tree Bank moved from 0.24 to 0.48 of the half-height; at the
 //                      far zoom with the map turned to the player's heading the glass then stops up to ~90 u short of
 //                      the bank, while the first story mission's UI_Map_HasPlayerSetWaypoint (0x14024DD90) wants the

@@ -1,5 +1,5 @@
 // =============================================================================================
-//  poolsound.h - [poolsound1] the Backrooms' pool rooms sound like a big tiled indoor pool (Notes 114):
+//  poolsound.h - [poolsound1] the Backrooms' pool rooms sound like a big tiled indoor pool:
 //    * the game's OWN reverb (NuSoundEffectReverbXAudio, XAudio2 2.7 reverb + XAPOFX echo on a wet submix) is
 //      switched on with a long, bright pool-hall preset while a player is in a pool room, cross-faded over ~1 s;
 //    * walking in the pool water plays the game's own water footsteps (footstep_water = "FS_WaterGrp") in place of
@@ -8,7 +8,7 @@
 //  (br::g_state / g_data / g_tableOk / Inside / Player and the character offsets). Pure logic: poolsound_model.h;
 //  the water: poolsound_table.h (generated from the br5 design by tools\pool_water.py).
 //
-//  Reverb [P bytes, Notes 114 section 2]: SoundEffectsManager::Process (0x14057F430, vt slot 13, phase 0x2D) asks
+//  Reverb [P bytes]: SoundEffectsManager::Process (0x14057F430, vt slot 13, phase 0x2D) asks
 //  0x14057F290(mgr, 0x3F, &out) at 0x14057F4AE for the reverb area the listener is in; found: 0x140580670(area)
 //  (= area + 0xB4 when bit 0 of area + 0xA9) gives nine floats, copied to mgr + 0xF8, then reverb->SetParams (vt 12,
 //  0x140424120) and reverb->Enable (vt 2); none: reverb->Disable (vt 3). Paused (ctx + 0x1C): Disable before the

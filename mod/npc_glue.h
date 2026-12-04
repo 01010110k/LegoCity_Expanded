@@ -1,7 +1,7 @@
 // =============================================================================================
-//  npc_glue.h - the NPC overhaul in game (World\npc\DESIGN.md, Notes\62; merged in round 3, 2026-11-19).
+//  npc_glue.h - the NPC overhaul in game.
 //  The decisions are npc_model.h (behaviour) and npc_voice_model.h (lines, budgets, mixing), both pure
-//  (World\npc\dll\npc_harness.cpp -> Drive\test\npc_harness.cpp). Included in lcudrive.cpp after life.h,
+//  (unit-tested). Included in lcudrive.cpp after life.h,
 //  voice.h, spots.h, ptero.h and weather.h (it uses their helpers); npcg::Tick runs from RunNpc after
 //  RunLife / RunVoice / RunSpots, with its own fault switch.
 //
@@ -10,8 +10,8 @@
 //    crash / wreck (wd::g_incidentMs), your punches (wd::g_punchMs), a police chase tearing past (wanted >= 2,
 //    driving > 6 u/s), a bump on foot (a passer-by within 0.9 u while you move), a near miss (driving > 5 u/s,
 //    a passer-by within 3 u of where you will be in 0.3 s), a big jump (the height over its last-second floor),
-//    greetings / fans (on foot, walking, someone within 4 u), weather / time / phone remarks (someone 6-18 u
-//    away, ~every 60 s), gossip about what happened lately (npc::Memory heat), a costume change (your
+//    greetings / fans (on foot, walking, someone within 4 u), weather / time / phone remarks (someone 3-9 u
+//    away, every 25-45 s), gossip about what happened lately (npc::Memory heat), a costume change (your
 //    character's definition name), an odd vehicle (police / heli / plane / boat / bike / space / a dinosaur /
 //    a Pteranodon), grudges (someone you bumped glares back with a line if you pass again), and OVERHEARD
 //    SMALL TALK: life.h's crowd chat (KChat) asks OnChat first - two passers-by who meet act out one of our
@@ -20,22 +20,22 @@
 //    x npc::RhythmOf(...).sceneEvery (Tune, through lf::g_tune).
 //  STAGE 4 - [npc] spots: the people at the life spots (spots.h) say a line of their point's act now and
 //    then: bench (sit / eat), vendor / workers (work), play, newplace (look / photo / scope at the new places).
-//  (Stage 3, the new activities built from life.h's verbs, is not merged: Notes 62 §8.)
+//  (There is no stage 3 here: new activities built from life.h's verbs are not part of this file.)
 //
 //  PLAYBACK, [npc] route = game | xaudio | auto:
 //    game    the game's dialogue system, positional: 0x1400C6380(conversation, pos4, flag) - what the stock ambient
-//            smalltalk calls (0x1400C6680, [P exe bytes 2026-11-19: entry after int3 padding; called there]);
+//            smalltalk calls (0x1400C6680, [P exe bytes: entry after int3 padding; called there]);
 //            our VO paks / flow files come from PATCH.DAT (World\npc\tools\patch_npc.py). The engine does the 3D
 //            sound and the music duck; flag 1 (the stock reaction lines' 5..10 u falloff) for all but overheard
 //            small talk (flag 0, 0.5..6 u, as the stock smalltalk); [npc] volume x the conversation volume
-//            (ApplyGameVolume, 2026-11-28).
+//            (ApplyGameVolume).
 //    xaudio  lcudrive's own XAudio2 engine (a second one, as the radio's): the same paks read from
 //            <dll dir>\npc_vo\ (a loose copy), the WAV played with npc_voice_model.h Mix2 - gain by distance to
 //            the NEARER of the two players, pan by the camera's view, narrowed when the two hear it on opposite
 //            sides - updated every tick while it plays.
 //    auto    game; a bank the dialogue system does not take within 10 s twice, or the first one never -> xaudio
 //            for the session (logged: "npc: route auto - ... switching to lcudrive's own audio").
-//  [U] until played: that 0x1400C6380 plays a conversation of a manifest the ambient system did not load; that
+//  [U] not confirmed in play: that 0x1400C6380 plays a conversation of a manifest the ambient system did not load; that
 //  new PAKs from PATCH.DAT load; conversation order in the manifest; loudness against the stock VO.
 // =============================================================================================
 #pragma once
@@ -52,7 +52,7 @@ static volatile bool g_stopReq = false;
 // ---- the dialogue system ------------------------------------------------------------------------------------
 static const uintptr_t FN_POSPLAY = 0x0C6380;     // (conversation, pos4, flag): play at a position [P]
 typedef void (__fastcall* PosPlayFn)(uint8_t* conv, const float* p4, uint8_t flag);
-// [P exe bytes 2026-11-28, Notes 62 §12] flag -> conv+0x20; the line setup (state 3, 0x1400C88F6) sets the line's
+// [P exe bytes] flag -> conv+0x20; the line setup (state 3, 0x1400C88F6) sets the line's
 // falloff (line+0x1E8 / +0x1EC, what SetBKConversationFallOff overrides): positional flag 0 = 0.5..6 u, flag 1 =
 // 5..10 u, a character-attached line 5..6 u. It also sets a positional conversation's volume conv+0x14 to 0.75;
 // states 4-6 hand conv+0x14 to the sound every tick (0x1400C81B0 -> 0x14041C610: sound+0x1F4, taken only in
@@ -344,7 +344,7 @@ static bool SayAt(int line, const float pos[3], uint8_t prio, uint64_t who, cons
         uint8_t* c = dlg ? ConvOf(line) : nullptr;
         if (!c || At<int32_t>(c, 0x40) == 2) return false;
         alignas(16) float p4[4] = { pos[0], pos[1] + 0.5f, pos[2], 1.0f };   // about mouth height
-        // the falloff, the game's way (Notes 62 §12): overheard small talk as the stock smalltalk player (flag 0:
+        // the falloff, the game's way: overheard small talk as the stock smalltalk player (flag 0:
         // falloff 0.5..6 u), every other line as the stock passer-by reaction lines of 0x1400C6BE0 (flag 1: 5..10 u)
         Fn<PosPlayFn>(FN_POSPLAY)(c, p4, static_cast<uint8_t>(prio == npcv::P_CONVO ? 0 : 1));
     }
@@ -448,7 +448,7 @@ static uint32_t HaveTags(bool rain, float hour, int district, bool onFoot, bool 
     const uint8_t part = npc::PartOf(hour);
     t |= part <= npc::kMorning ? npcv::T_MORNING : part <= npc::kAfternoon ? npcv::T_MIDDAY : part == npc::kEvening ? npcv::T_EVENING : npcv::T_NIGHT;
     uint8_t pl = npc::PlaceOfDistrict(district);
-    if (yp[0] > 350.0f && yp[2] < 40.0f) pl = npc::kNewTown;                                   // Port Atlas (Notes 42/45)
+    if (yp[0] > 350.0f && yp[2] < 40.0f) pl = npc::kNewTown;                                   // Port Atlas
     else if (yp[0] < -60.0f && yp[0] > -840.0f && yp[2] > 120.0f) pl = npc::kWoodsP;           // Woods West + the Wilds
     t |= pl == npc::kBeachP ? npcv::T_BEACH : pl == npc::kParkP ? npcv::T_PARK : pl == npc::kDowntownP ? npcv::T_DOWNTOWN :
          pl == npc::kCountry ? npcv::T_COUNTRY : pl == npc::kNewTown ? (npcv::T_PORTATLAS | npcv::T_HARBOUR) :
@@ -493,8 +493,8 @@ static bool BarkG(const char* cat, const char* topic, uint8_t gender, uint64_t k
     npcv::Gates g; g.storyTalk = vc::AnyTalking(vc::Dlg(), nullptr) && npcv::Active(g_mix) == 0;
     g.cutscene = rd::g_hold != 0; g.radio = rd::g_audible != 0;
     // the game's own dialogue: outside story missions (Tick returns before any bark during one) that is the
-    // police radio / the stock street chatter - reactions and lines said to you go over it (11-30: 14 of 29 tries
-    // were dropped here); remarks still give way
+    // police radio / the stock street chatter - reactions and lines said to you go over it (otherwise about half
+    // of them are dropped here); remarks still give way
     if (g.storyTalk && prio < npcv::P_REACT) return no(npcv::BW_STORY);
     if (prio >= npcv::P_REACT) g.storyTalk = false;
     const float nearU = o.nearest >= 0 ? std::sqrt((pos[0] - g_ls[o.nearest].pos[0]) * (pos[0] - g_ls[o.nearest].pos[0]) + (pos[2] - g_ls[o.nearest].pos[2]) * (pos[2] - g_ls[o.nearest].pos[2])) : 99.0f;
@@ -548,7 +548,7 @@ static void Scan(void* level, const float at[3], float rMin, float rMax)
 }
 static int Nearest() { int b = -1; for (int i = 0; i < g_nk; ++i) if (b < 0 || g_k[i].d < g_k[b].d) b = i; return b; }
 
-// spots.h's people (the villages have no crowd: 11-30): the nearest of them standing / walking within rMax of `at`.
+// spots.h's people (the villages have no crowd): the nearest of them standing / walking within rMax of `at`.
 static uint8_t* NearSpot(const float at[3], float rMax, float pos[3], uint8_t* gender)
 {
     uint8_t* best = nullptr; float bd = rMax;
@@ -739,7 +739,7 @@ static void Tick(void* level, float dt, const Config& cfg, bool on, const char* 
         else return;
     }
     g_bud.perHour = cfg.npc_per_hour;
-    g_mp.maxAtOnce = 3; g_mp.minApartU = 4.0f;                         // 11-30: was 2 / 6 u (mixer refusals: 8 of 29)
+    g_mp.maxAtOnce = 3; g_mp.minApartU = 4.0f;                         // 2 / 6 u refused too many lines in the mixer
     Listeners();
     if (npcv::DiagDue(g_dg, dt))                                       // the status line, once a minute
     {
@@ -750,7 +750,7 @@ static void Tick(void* level, float dt, const Config& cfg, bool on, const char* 
                        g_mem ? npcv::PlayedSince(*g_mem, g_now, 3600.0f) : 0);
         Log("npc: %s%s\n", line, wd::MissionRunning() ? " (a story mission: the people are quiet)" : br::Quiet() ? " (the Backrooms)" : "");
     }
-    ApplyGameVolume(cfg.npc_volume);                                   // [npc] volume, the game route (Notes 62 §12)
+    ApplyGameVolume(cfg.npc_volume);                                   // [npc] volume, the game route
     if (g_route == kXa)
     {
         const float gate = (rd::g_hold ? 0.0f : 1.0f) * (vc::AnyTalking(vc::Dlg(), nullptr) ? 0.25f : 1.0f) * (rd::g_audible ? g_mp.radioDuck : 1.0f);
@@ -785,7 +785,7 @@ static void Tick(void* level, float dt, const Config& cfg, bool on, const char* 
     static float s_loadT = 0.0f;
     if ((s_loadT -= dt) <= 0.0f)
     {
-        s_loadT = 1.5f;                                                // 11-30: was 3 s ("not loaded" refusals)
+        s_loadT = 1.5f;                                                // 3 s gave "not loaded" refusals
         float demand[npcv::kMaxCats] = {};
         auto want = [&](const char* n, float w) { const int c = Cat(n); if (c >= 0) demand[c] = w; };
         if (cfg.npc_reactions)
@@ -806,7 +806,7 @@ static void Tick(void* level, float dt, const Config& cfg, bool on, const char* 
     StepConvo(dt);
 
     const uint32_t nowMs = GetTickCount();
-    // co-op (2026-11-28): bumps, near misses, grudges, greetings and remarks happen round EITHER player (the
+    // co-op: bumps, near misses, grudges, greetings and remarks happen round EITHER player (the
     // person at the second controller hears them too); a crash or a punch round the player who made it
     float p2prev[3] = {};
     static float s_prev2[3] = {}, s_vel2[3] = {}, s_speed2 = 0.0f;
@@ -956,7 +956,7 @@ static void Tick(void* level, float dt, const Config& cfg, bool on, const char* 
             Scan(level, g_ls[i].pos, 1.0f, 5.0f);
             const int b = Nearest();
             float q[3]; uint8_t g = npcv::kAnyGender;
-            uint8_t* vp = b < 0 ? NearSpot(g_ls[i].pos, 5.0f, q, &g) : nullptr;   // (11-30: the village people greet too)
+            uint8_t* vp = b < 0 ? NearSpot(g_ls[i].pos, 5.0f, q, &g) : nullptr;   // (the village people greet too)
             if (vp)
             {
                 const bool fan = g_r.F() < 0.2f;
@@ -979,14 +979,14 @@ static void Tick(void* level, float dt, const Config& cfg, bool on, const char* 
     static int   s_remarkFor = 0;
     if (cfg.npc_smalltalk && (s_remarkT -= dt) <= 0.0f)
     {
-        s_remarkT = g_r.R(25.0f, 45.0f);                               // 11-30: was 45-80 s
-        {   // [daylife] (12-01): fewer remarks when the streets are empty (the street curve; at most x3 slower)
+        s_remarkT = g_r.R(25.0f, 45.0f);                               // s
+        {   // [daylife] fewer remarks when the streets are empty (the street curve; at most x3 slower)
             const float hr = life::HourOfPhase(lights::g_sunPhase);
             const float m = cfg.daylife.enable && hr >= 0.0f ? life::CurveAt(cfg.daylife.c[life::dgStreet], hr) : 1.0f;
             s_remarkT /= m > 1.0f ? 1.0f : m < 0.33f ? 0.33f : m;
         }
         const int i = s_remarkFor = nPl > 1 ? s_remarkFor ^ 1 : 0;
-        Scan(level, g_ls[i].pos, 3.0f, 9.0f);                          // 11-30: was 6-18 u - the game route's falloff ends at 10 u
+        Scan(level, g_ls[i].pos, 3.0f, 9.0f);                          // 3-9 u: the game route's falloff ends at 10 u
         if (g_nk > 0)
         {
             const K& k = g_k[g_r.I(g_nk)];

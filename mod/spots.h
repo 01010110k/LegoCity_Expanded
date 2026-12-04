@@ -1,15 +1,15 @@
 // =============================================================================================
-//  spots.h - life at the new places: people and driving cars put there from data (2026-11-18,
-//  Notes\51). The data and every decision are in spots_model.h (harness: test\spots_harness.cpp);
+//  spots.h - life at the new places: people and driving cars put there from data.
+//  The data and every decision are in spots_model.h (harness: test\spots_harness.cpp);
 //  this is the engine side. The parked scenery cars of the same data are sites.h's (extra stands).
 //
-//  The goal: more life at the new places - people and cars there, doing their thing.
+//  Purpose: people and cars at the new places.
 //  The new land (Port Atlas, Woods West, the brick sets) has no pedestrian network, no crowd zones
 //  and no lane graph [P: no nav / glm / krawlie data is written for it by any World\ pipeline], so the
 //  stock crowd (life.h's cast) and the stock traffic never appear there. So:
 //
 //  PEOPLE are real characters made with CreateAICharacter's own core, 0x1406FE180 - the call dino.h
-//  makes for the T-Rex [P in game 2026-11-15], here with the classes / types the scripts use for
+//  makes for the T-Rex [P in game], here with the classes / types the scripts use for
 //  citizens (Character.Pedestrian "MaleA" ..., Pedestrian_Harbour "HarbourWorker" ...: AITypes.txt
 //  [P data]; that these classes spawn from the DLL like RideableCreature does is [I]). Script-held
 //  (never culled by the population manager), invulnerable like every scripted bystander
@@ -23,7 +23,7 @@
 //    gesture cAnimationTask once (wanted_officers.h OrderAnimN [P in game]), an anim of the point's act
 //            that his set has (HasAnim-checked, as life.h).
 //    walk    cGotoTargetOnFoot to a POSITION in a STRAIGHT LINE (MoveTo's own sequence 0x1401131C0
-//            with #STRAIGHTLINE [P disasm 2026-11-18]: TgtPos 0x1407114C0 with the level's nav object
+//            with #STRAIGHTLINE [P disasm]: TgtPos 0x1407114C0 with the level's nav object
 //            0x14070CF00(0x140506D30(ch+0x10)), TgtRange, task 0x13, TaskTgt 0x140713170 with flags
 //            gait | 0x2857 | 0x400000; state 0 of the task's update 0x140712B30 goes straight to its
 //            straight-line child when bit 22 is set - no path is asked of the nav net [P 0x140712EAA]).
@@ -35,8 +35,8 @@
 //  CARS THAT DRIVE: SpawnAIVehicle (airport.h's call), left unparked, and from ApiVehicleCar::Update
 //  (CarThunk, before the original) the car's SOURCE input block gets steer / throttle / brake from
 //  spots_model.h DriveStep and its "active" byte set: 0x1404AC720 copies source -> working block only
-//  while [src+0x34] != 0 [P disasm 2026-11-18], and the car's own Update does that copy each frame
-//  (Notes\22 §1). The saved byte is put back when we let go. [U in game]: that a driverless script
+//  while [src+0x34] != 0 [P disasm], and the car's own Update does that copy each frame.
+//  The saved byte is put back when we let go. [U in game]: that a driverless script
 //  vehicle's source block exists and nothing else writes it; that an empty car's engine pulls. A car
 //  that does not move is "stuck": faded after 9 s, three times = no more for the session. The car is
 //  only driven at simulation LOD 1 (near a camera); it yields to players and to our people.
@@ -81,7 +81,7 @@ static bool        g_released = false;
 static int         g_spawnSeq = 0;
 static uint32_t    g_said = 0;               // log lines said once (bits)
 
-// ---- awareness (2026-11-30, Notes 51 §10) -----------------------------------------------------------
+// ---- awareness -----------------------------------------------------------
 //  ragdoll.h (included later) points g_heldElsewhere at rg::Managed - a person it is throwing gets no orders -
 //  and marks every blast here (g_blastMs / g_blastC) so the people near it run. The person's contexts say the
 //  rest (knocked down / in the hit reaction / airborne: no orders until he is up).
@@ -93,7 +93,7 @@ static const int FLAG_TAKENODAMAGE = 0x39;    // hurt by nothing, but hit reacti
 
 // ---- the cast: class / type -> the spawner's indices, resolved once each ---------------------------
 struct Kind { const char* cls; const char* type; int ci, ti, di; bool tried; };
-static Kind g_kind[64] = {};                     // [round3] was 40 (two more casts)
+static Kind g_kind[64] = {};                     // room for two more casts
 static int  g_nKind = 0;
 
 static Kind* Resolve(const spm::Member& m)
@@ -134,10 +134,10 @@ static void FreePreload(Slot& s)
 // ---- orders on a position -------------------------------------------------------------------------
 static void* Brain(uint8_t* ch) { void* b = At<void*>(ch, 0x78); return PtrOk(b) ? b : nullptr; }
 
-// MoveTo's own pace pick for speed v (0x14011336D-0x1401133C2 [P disasm 2026-11-25]): the definition
+// MoveTo's own pace pick for speed v (0x14011336D-0x1401133C2 [P disasm]): the definition
 // [[ch+0x650]+0x50] gives the thresholds; v > +0x2C sprint, v > +0x28 run, else walk - each with the
-// MoveSpeedAddOn 0x1406703B0(ch, v, mode 0/1/3) holding him to v. Without the add-on (as before 11-25)
-// a walk went at the definition's slowest pace, which the game animates as the sneaking tiptoe.
+// MoveSpeedAddOn 0x1406703B0(ch, v, mode 0/1/3) holding him to v. Without the add-on
+// a walk goes at the definition's slowest pace, which the game animates as the sneaking tiptoe.
 typedef void (__fastcall* SpeedFn)(uint8_t* ch, float v, int mode);
 static const uintptr_t FN_SPEED = 0x6703B0;
 static uint32_t Pace(uint8_t* ch, float v)
@@ -205,7 +205,7 @@ static bool FacePos(uint8_t* ch, const float p[3])
 // The anims of an act (names resolved by life.h Anim; every play is HasAnim-checked by OrderAnimN).
 static int ActAnims(int act, const char* const** out)
 {
-    // (11-30: the crowd's own idles added - CheckAppearance, Bubblegum, Shrug, AdmireFlower, Fan - HasAnim-checked)
+    // (the crowd's own idles too - CheckAppearance, Bubblegum, Shrug, AdmireFlower, Fan - HasAnim-checked)
     static const char* const look[]  = { "LookAtObject", "PointAtObject", "LookAtObject2", "Ponder", "LookAtObject3", "point", "TakePhoto",
                                          "CheckAppearance", "AdmireFlower", "Shrug" };
     static const char* const photo[] = { "TakePhoto", "PhotoPose1", "TakePhoto2", "PhotoPose2", "PointAtObject", "Wave" };
@@ -240,7 +240,7 @@ static int ActAnims(int act, const char* const** out)
 static bool PlayAct(uint8_t* ch, int act, int loops)
 {
     const char* const* names = nullptr;
-    // after dark the standers mostly check the time or shuffle (11-30)
+    // after dark the standers mostly check the time or shuffle
     if (loops == 1 && lights::g_sunPhase > 3.3f && (act == spm::aLook || act == spm::aWait || act == spm::aWork) && spm::Rnd(g_rng) < 0.35f)
     {
         static const char* const night[] = { "CheckTime", "QueueShuffle", "Ponder" };
@@ -260,7 +260,7 @@ static bool ChPos(uint8_t* ch, float out[3])
 }
 
 static uint8_t* Char(const Slot& s);
-// A chat partner: another of our people at the same spot within 3.5 u (11-30: pairs face each other and talk).
+// A chat partner: another of our people at the same spot within 3.5 u (pairs face each other and talk).
 static uint8_t* Partner(int self, float out[3])
 {
     uint8_t* me = Char(g_slot[self]);
@@ -298,7 +298,7 @@ struct World
             k = Resolve(mem[0]);
             if (!k || k->di < 0)
             {
-                // [round3] a whole cast the game does not have (rangers / anglers are new casts): a citizen instead
+                // a whole cast the game does not have (rangers / anglers are new casts): a citizen instead
                 const spm::Member* cit = nullptr;
                 spm::CastMembers(spm::cVisitors, &cit);
                 k = Resolve(cit[s.member % 12]);
@@ -332,8 +332,8 @@ struct World
                 return -3;
             }
             s.ch = ch; s.def = At<void*>(ch, 0x650);
-            // [spots] invulnerable (11-30): no damage (0x39) instead of the full invulnerability 0x59 - with 0x59 no hit
-            // reaction, knock-down or throw ever played: punched, grappled or run over, they stood and gazed
+            // [spots] invulnerable: no damage (0x39) instead of the full invulnerability 0x59 - with 0x59 no hit
+            // reaction, knock-down or throw ever played: punched, grappled or run over, they did not react
             if (cfg->spots_invulnerable) Fn<dn::SetFlagFn>(dn::FN_SETFLAG)(ch, FLAG_TAKENODAMAGE, true, &dn::kLayer0);
             Log(">>> spots[%d]: %s.%s at %s (%.1f, %.2f, %.1f) to %s, after %.1f s, ch=%p (%s)\n", idx, k->cls, k->type,
                 d.spots[spot].name, p.pos[0], p.pos[1], p.pos[2], spm::ActName(p.act), t, ch, CharDefName(ch));
@@ -364,7 +364,7 @@ struct World
         if (!spm::ActIsPose(act) && Partner(idx, q) && spm::Rnd(g_rng) < 0.5f && PlayAct(ch, spm::aChat, 1)) return true;
         return PlayAct(ch, act, 1);
     }
-    // awareness (11-30): a run from a danger, a few steps off a car's line, a look at a player, a wave
+    // awareness: a run from a danger, a few steps off a car's line, a look at a player, a wave
     bool Flee(const float to[3]) { uint8_t* ch = Char(S()); return ch && GotoPos(ch, to, 0.6f, 4.5f); }
     bool StepTo(const float to[3]) { uint8_t* ch = Char(S()); return ch && GotoPos(ch, to, 0.3f, 1.6f); }
     void LookAt(const float q[3]) { if (uint8_t* ch = Char(S())) FacePos(ch, q); }
@@ -417,7 +417,7 @@ static spm::Params ParamsOf(const Config& cfg)
     p.perSpot = cfg.spots_per_spot;
     p.nearU = cfg.spots_near; p.farU = cfg.spots_far; p.minSpawnU = cfg.spots_min_spawn;
     p.walkShare = cfg.spots_walk; p.nightShare = cfg.spots_night;
-    // [daylife]: the village curve at this hour (Notes 40b §13); the old night share is then left out (the curve has it)
+    // [daylife]: the village curve at this hour; the old night share is then left out (the curve has it)
     const float hour = life::HourOfPhase(lights::g_sunPhase);
     if (cfg.daylife.enable && hour >= 0.0f)
     {
@@ -736,7 +736,7 @@ static void Tick(void* pm, float dt, const Config& cfg, bool on)
     const spm::Params p = ParamsOf(cfg);
     bool spawned = false;
 
-    // ---- what goes on round them (11-30): the players' cars, crashes, punches, blasts, a chase ----
+    // ---- what goes on round them: the players' cars, crashes, punches, blasts, a chase ----
     struct Threat { float pos[3]; float vel[2]; float r; bool car; };
     Threat th[8]; int nTh = 0;
     bool foot[2] = { false, false };

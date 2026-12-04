@@ -2,9 +2,8 @@
 //  engine.h - everything lcudrive knows about LEGOLCUR_DX11.exe, in one place.
 //
 //  Build fingerprint: TimeDateStamp 0x591B08C3, SizeOfImage 0x223E000 (Steam build).
-//  Every RVA is relative to the module base; preferred-base VA = 0x140000000 + RVA, which is what
-//  the notes and Tools\re2 print. Evidence: Notes\20 (constraint/solver), 22 (steering),
-//  21 (drivetrain), 23 (assists), and Tools\re2\dumps.
+//  Every RVA is relative to the module base; preferred-base VA = 0x140000000 + RVA (the addresses
+//  quoted in comments are preferred-base VAs).
 // =============================================================================================
 #pragma once
 #include <cstdint>
@@ -21,8 +20,8 @@ static const uintptr_t RVA_VT_BIKE  = 0xCE51D8;  // ApiVehicleBike (motorbikes; 
 static const uintptr_t FN_BIKE_UPDATE = 0x4EAFC0;  // what its slot 91 must hold
 static const size_t    SLOT_UPDATE = 91;
 
-// ---- helicopters (Notes\11, 26, 27, 28) -----------------------------------------------------
-// int SIMULATION LEVEL OF DETAIL (not a damage stage - corrected 2026-11-13): 1 full physics, 5 reduced
+// ---- helicopters (26, 27, 28) -----------------------------------------------------
+// int SIMULATION LEVEL OF DETAIL (not a damage stage): 1 full physics, 5 reduced
 // (far / off-screen: the hover update skips its servo and terrain probe), 10 asleep. Set every frame from
 // camera distance by 0x1404BE0E0; the player's own vehicle is held at 1. Health: vehdamage.h.
 static const uintptr_t VEH_SIMLOD    = 0xEF8;
@@ -39,9 +38,9 @@ static const uintptr_t IN_X          = 0x00;     // input block axes: turn
 static const uintptr_t IN_Y          = 0x04;     //                   forward / back
 static const uintptr_t IN_Z          = 0x08;     //                   ascend / descend
 static const uintptr_t INST_IGNORE   = 0x1E;     // u16 on the Dyno entity [veh+0x348]: groups it ignores
-static const uint16_t  GROUP_BOUNDARY_BIT = 0x0010;   // group 4 = vehicle-only boundary blockers (Notes\27 5)
+static const uint16_t  GROUP_BOUNDARY_BIT = 0x0010;   // group 4 = vehicle-only boundary blockers
 
-// ApiVehicleUserData_HoveringAircraft: the pilot side of every Hover vehicle (Notes\26)
+// ApiVehicleUserData_HoveringAircraft: the pilot side of every Hover vehicle
 static const uintptr_t RVA_VT_HELIUD = 0xC60F08;  // HoveringAircraft
 static const uintptr_t RVA_VT_FIREUD = 0xC61208;  // FireHelicopter (derives from it)
 static const uintptr_t UD_SEATREF    = 0x18;      // weak ref: object; control block at +0x20 ([ctl+4] != 0 = alive)
@@ -61,11 +60,11 @@ static const uintptr_t FN_HINT_FLAG     = 0x877CA0;
 static const uintptr_t RVA_HELI_YMAX    = 0x101156C; // .data float 35.0: ascend input zeroed above this world Y
 static const uintptr_t FN_CHAR_SETSTATE = 0x66FCB0;  // (char, stateId, -1, 0, 0)
 static const uintptr_t RVA_STATE_FALLING = 0x116AD80; // int: the "Falling" state id (registered at boot)
-static const uintptr_t FN_VEH_SLEEP     = 0x4BE6C0;  // (veh, bool force): sim LOD 10 + vt[88] Sleep. NOT a wreck (2026-11-13)
+static const uintptr_t FN_VEH_SLEEP     = 0x4BE6C0;  // (veh, bool force): sim LOD 10 + vt[88] Sleep. NOT a wreck
 static const uintptr_t FN_HELI_TERRAIN  = 0x4E1B60;  // (drive): raycast -> drive+0x40 ground y, +0x44 height above it.
                                                      // The hover update runs it only at damage stage 1.
 
-// ---- player character -> vehicle (proven across every vehsim session since 2026-08-18) ------
+// ---- player character -> vehicle ---------------------------------------------------------------
 static const uintptr_t RVA_PLAYER1 = 0x1C7D3E0;  // NuMechPtr cache -> MechCharacter*
 static const uintptr_t RVA_PLAYERS = 0x1C74920;  // MechCharacter* g_players[2]
 static const uintptr_t MC_VEHREF   = 0x428;      // handle; *handle == ApiVehicle*
@@ -121,7 +120,7 @@ static const uintptr_t BODY_INVINERTIA_Y = 0x7C;   // local inverse inertia, yaw
 static const uintptr_t BODY_LINDAMP = 0xA0;   // v *= 1 - h*k  (0 for cars)
 static const uintptr_t BODY_ANGDAMP = 0xA4;   // w *= 1 - h*k  (engine default 1.0 /s)
 
-// ---- drivetrain [veh+0x3A0] (Notes) ----------------------------------------------------------
+// ---- drivetrain [veh+0x3A0] ----------------------------------------------------------
 static const uintptr_t DRV_RPM     = 0x08;   // RPM8, the engine
 static const uintptr_t DRV_RPM_LAG = 0x0C;   // RPMc, lagged copy
 static const uintptr_t DRV_RPM_SFX = 0x10;   // what the engine sound plays

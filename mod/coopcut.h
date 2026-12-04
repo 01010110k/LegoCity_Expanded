@@ -1,9 +1,9 @@
 // =============================================================================================
-//  coopcut.h - co-op: a cut-scene in one player's view freezes only that player (Notes\41).
+//  coopcut.h - co-op: a cut-scene in one player's view freezes only that player.
 //
-//  The problem (2026-11-13): while the arrival animation of a helicopter, the train or a called-in
-//  car played for one player, the other player froze too - no steering, brake or accelerator
-//  until the cut ended.
+//  The problem: while the arrival animation of a helicopter, the train or a called-in car plays
+//  for one player, the other player freezes too - no steering, brake or accelerator until the
+//  cut ends.
 //
 //  Cause [P]: one global dword, 0x141C9DBE8, is the cut-camera gate. The split-screen manager
 //  clears it every frame (0x1407BD65D) and 0x140991E00 sets it to 1-4 while ANY camera - the main

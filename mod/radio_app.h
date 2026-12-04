@@ -677,7 +677,7 @@ static void SmtcCommand(Smtc& m, uint8_t cmd)
     catch (...) { SmtcFault(m, E_FAIL, cmd == radio::APP_PLAY ? "play" : "pause"); }
 }
 
-// The app bound before a rebind, paused once (it played in the radio's hands). Its session may be
+// The app bound before a rebind, paused once (it was playing under the radio's control). Its session may be
 // gone already: nothing then.
 static void SmtcPausePrev(Smtc& m)
 {

@@ -1,10 +1,9 @@
 // =============================================================================================
 //  sites_model.h - vehicles waiting at stands anywhere in the world (sites.h is the engine side),
 //  and Port Atlas as a place. Pure, the same contract as airport_model.h / dino_model.h: plain
-//  facts in, the actions through the caller's World, so test\sites_harness.cpp runs it as is.
+//  facts in, the actions through the caller's World, so it can be unit-tested as is.
 //
-//  The problem (2026-11-14/15, Port Atlas): there were no boats or helicopters there, so it was
-//  close to impossible to leave the island. So: up to 12 stands, each one line of [sites] in
+//  Purpose: islands such as Port Atlas need boats or helicopters to leave them. Up to 12 stands, each one line of [sites] in
 //  lcudrive.ini - a model, what it is (boat / heli / car / plane), where, which way it faces:
 //      stand1 = Naval_Arowana, boat, 393.0, 0.35, -75.0, 90, Port Atlas quay
 //  One Mem per stand:
@@ -30,8 +29,8 @@
 //    wreck     6 s later -> faded (20 s)
 //    any       the weak ref died (the game removed it) -> idle
 //  The one rule everything else bends to (dino_model.h's): a vehicle is NEVER removed while a
-//  player is in it or within `keep` of it - Fade() is only reached through TryFade / Release, and
-//  the harness fuzzes that. Switched off (`[`, [sites] enable = 0) the waiting ones go by the same
+//  player is in it or within `keep` of it - Fade() is only reached through TryFade / Release
+//  (fuzz-tested). Switched off (`[`, [sites] enable = 0) the waiting ones go by the same
 //  rule and nothing new appears.
 // =============================================================================================
 #pragma once
@@ -43,7 +42,7 @@ namespace sitem {
 
 // kMaxStands = the ini's stand1..stand12; kMaxExtra more slots are filled from the life-spot data's "car" lines
 // (spots_model.h: parked scenery cars, kind "scenery" = a car with no map pin); kMaxSlots = both.
-enum : int { kMaxStands = 12, kMaxExtra = 64, kMaxSlots = kMaxStands + kMaxExtra };   // [gullwater1] extra was 48 (= spots kMaxCars, now 64)
+enum : int { kMaxStands = 12, kMaxExtra = 64, kMaxSlots = kMaxStands + kMaxExtra };   // kMaxExtra = spots kMaxCars
 enum Kind : int { kNone = 0, kBoat, kHeli, kCar, kPlane };
 inline const char* KindName(int k)
 {
@@ -292,9 +291,9 @@ template <class W> inline void Tick(W& w, Mem& m, const Params& p, const Facts& 
         return;
     }
     if (!f.world) return;
-    // Just after a teleport (2026-11-16 crash, Notes 48 §4.2): the vehicles the teleport's script destroyed
-    // are being freed this very frame. Nothing new is put down and nothing is faded until it has settled -
-    // twice a boat spawned in that frame (in the train cab's freed block) later crashed the game when
+    // Just after a teleport: the vehicles the teleport's script destroyed
+    // are being freed this very frame. Nothing new is put down and nothing is faded until it has settled:
+    // a boat spawned in that frame (in the train cab's freed block) crashes the game when it is later
     // destroyed. A spawn already under way finishes; boarding is handled above as always.
     if (f.settling && m.state != kSpawning && m.state != kAboard) return;
     const bool atStand = f.best < p.nearU;
@@ -448,7 +447,7 @@ inline int Presence(const Box& b, float margin, bool known, float x, float z, bo
 //  stands (2): the turn goes round those that are running (mask bit i), one update each, so none
 //  starves and no two call the game's spawners in the same update. -1 = nobody is running.
 // ---------------------------------------------------------------------------------------------
-enum : int { kTurnAirport = 0, kTurnDino = 1, kTurnSites = 2, kTurnSpots = 3, kTurnBackrooms = 4, kTurnAnimals = 5, kTurnFleet = 6, kTurnBarricade = 7, kTurners = 8 };   // [barricade1] 7 = barricade.h (police roadblocks, Notes 113)   // [fleet1] 6 = fleet.h (the boats, Notes 97)   // [round3] 5 = animals.h   // 3 = spots.h (people, route cars)  [backrooms1] 4 = backrooms.h (statues)
+enum : int { kTurnAirport = 0, kTurnDino = 1, kTurnSites = 2, kTurnSpots = 3, kTurnBackrooms = 4, kTurnAnimals = 5, kTurnFleet = 6, kTurnBarricade = 7, kTurners = 8 };   // 3 = spots.h (people, route cars), 4 = backrooms.h (statues), 5 = animals.h, 6 = fleet.h (the boats), 7 = barricade.h (police roadblocks)
 inline int NextTurn(int prev, unsigned mask)
 {
     for (int k = 1; k <= kTurners; ++k)

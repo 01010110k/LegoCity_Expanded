@@ -1,5 +1,5 @@
 // =============================================================================================
-//  ptero.h - the Pteranodon flies (2026-11-15). The flight itself is ptero_model.h (pure, run by
+//  ptero.h - the Pteranodon flies. The flight itself is ptero_model.h (pure, run by
 //  test\ptero_harness.cpp); this is the engine side. The creature is the cut rideable Pteranodon
 //  dino.h puts on Port Atlas's lookout ([dino] model2); anything ridden whose definition name holds
 //  [pteranodon] creature flies the same way, for each player on their own.
@@ -19,8 +19,8 @@
 //  per-frame path). For the creatures a player rides (two pointer compares; everyone else goes
 //  straight through), our velocity is written to phys+0xF0 immediately before the original runs -
 //  nothing can come between the write and the move, so it sticks by construction. The jetpack and
-//  the skydive prove the game itself flies characters by velocity writes in that same update
-//  (Notes\29, \30, played). After the move we read where it got to: the sweep's collisions (a wall,
+//  the skydive prove the game itself flies characters by velocity writes in that same update.
+//  After the move we read where it got to: the sweep's collisions (a wall,
 //  the ground) show as a shortfall against where it was sent.
 //  The body's attitude: the character's matrix rows are ch+0x1C0 (X), +0x1D0 (Y), +0x1E0 (Z,
 //  forward = -Z), +0x1F0 (position) - built from a yaw by 0x1404A0020 [P]; the integrator only turns
@@ -46,8 +46,8 @@
 //  Off: `[` / [pteranodon] enable = 0 (stock at once: upright, the game's own fall), unhook (next PM
 //  update), a fault (ptero's own switch: off for the session, the bodies put upright once).
 //
-//  Animations (2026-11-15 evening, first flight: no animations at all, the rider just held his arms up;
-//  Notes\46 §4.5) [P static unless marked]. A character plays its "current action" ch+0x6D0
+//  Animations [P static unless marked]. Without the steps below the rider holds his arms up and the
+//  creature plays no animation. A character plays its "current action" ch+0x6D0
 //  (GetCurrentAction 0x14066A5B0; SetCurrentAction 0x14066F570; PlayAction 0x14066EFF0 = the same after
 //  0x1406695C0 checks the character has it). An action plays only if the character's CharDef action map
 //  holds an entry for its id: AnimCtx 0x140669EC0(ch) -> +8 = the CharDef, +0x2C8 = entry* per action
@@ -315,7 +315,7 @@ static void Pre(int i, void* phys, float dt)
     ++s.sweeps;
     if (!s.switchesLogged)
     {
-        // once per creature: the integrator's switches for it (gravity / root motion / turning) - for the notes
+        // once per creature: the integrator's switches for it (gravity / root motion / turning) - for the log
         s.switchesLogged = true;
         const uint8_t* sw = ch + CH_SWITCHES;
         Log(">>> ptero: its physics step runs (dt %.4f); switches +0x220..+0x227 = %u %u %u %u %u %u %u %u, phys flags 0x%X, "
@@ -376,7 +376,7 @@ static void Post(int i, void* phys, float dt)
     if (ev == ptm::kEvWall || ev == ptm::kEvLand) LogEvent(i, s, ev);
 }
 
-// ---- animations (see the top: Notes\46 §4.5) --------------------------------------------------
+// ---- animations (see the top) --------------------------------------------------
 typedef int      (__fastcall* AnimIdFn)(const char* name);
 typedef uint8_t* (__fastcall* FindSetFn)(const char* name, void* skeleton);
 typedef uint8_t* (__fastcall* AnimCtxFn)(uint8_t* ch);
@@ -669,7 +669,7 @@ static void TickPlayer(int i, Slot& s, float dt, const Config& cfg, bool live)
     if (live && cfg.ptero_anims && !g_animOff && PtrOk(s.ch)) AnimTickSafe(i, s, s.ridden ? rider : nullptr, dt);
     else if (s.slotSaved) RestoreFallSlot(s);
 
-    // the rider's parachute, opened by itself 0.5 s into the fall (chute.h's own watchdog takes it from there)
+    // the rider's parachute, opened by itself 0.5 s into the fall (after that chute.h's own watchdog handles it)
     if (s.chuteRider)
     {
         uint8_t* r = s.chuteRider;

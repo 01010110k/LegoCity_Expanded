@@ -1,5 +1,5 @@
 // =============================================================================================
-//  npc_voice_model.h - the NPC voice lines (World\npc\DESIGN.md §4-§6, Notes\62). PURE: no game
+//  npc_voice_model.h - the NPC voice lines. PURE: no game
 //  memory, no audio API. The moment in, a decision out, so npc_harness.cpp runs it as is.
 //
 //    Library    the runtime table (World\npc\data\npc_runtime.tsv, one line a clip) parsed into
@@ -15,7 +15,7 @@
 //    Mixer      at most N lines at once, never two loud ones on top of each other, priorities,
 //               held under cutscenes / story dialogue / pause, ducked under the radio.
 //
-//  Two playback routes use the same decisions (DESIGN.md §5):
+//  Two playback routes use the same decisions:
 //    A  the game's own dialogue system (voice.h's calls): new VO PAKs in PATCH.DAT; the engine does
 //       3D, lip-sync on converted speakers, subtitles from text.csv. Gain / pan below are then only
 //       used for the audible gate and the overlap rule.
@@ -570,7 +570,7 @@ inline void Bind(VoiceBook& vb, uint64_t key, int voice, float now)
     vb.key[slot] = key; vb.voice[slot] = static_cast<int8_t>(voice); vb.seen[slot] = now;
 }
 
-// ---- the once-a-minute status line (2026-11-28, Notes 62 §11) ----------------------------------------------
+// ---- the once-a-minute status line -------------------------------------------------------------
 //  npc_glue.h counts each try (what asked for a line) and how it ended; every `every` s one line with the
 //  tries, the lines said and the top refusal. Cost: two adds per try, one Log a minute.
 enum BarkTry : uint8_t { BT_GREET, BT_BUMP, BT_REMARK, BT_REACT, BT_CHAT, BT_SPOT, BT_OTHER, BT_COUNT };

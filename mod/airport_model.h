@@ -1,10 +1,9 @@
 // =============================================================================================
 //  airport_model.h - when the airport plane appears, waits, follows its pilot and goes (airport.h
 //  is the engine side). Pure, the same contract as the other *_model.h: plain facts in, the actions
-//  through the caller's World, so test\airplane_harness.cpp runs it as is.
+//  through the caller's World, so it can be unit-tested as is.
 //
-//  The decisions are the staged airport.h Tick (planes_stage\airport, 2026-11-13),
-//  moved here so they can be harness-tested, plus the review fixes of the same day:
+//  The decisions, per stand:
 //    idle      a player within `near` of the stand, no story mission, no cool-down, nobody standing
 //              on the stand (within `clear`) -> resolve the model (bad name: 10 min cool-down) and
 //    spawning  SpawnAIVehicle: 0 = spawned -> parked (park + pin on the NEXT tick, the UFO script's
@@ -12,8 +11,8 @@
 //              player is still at the airport, no story mission started and it is the same world
 //              (else abandoned, 5 s); anything else = failed, retry in 60 s. A preload the streaming
 //              took is given back whenever an attempt ends without a plane.
-//    parked    the tick after the spawn: which way it faces is checked (a sign composition through
-//              SpawnAIVehicle's facing - the rule: a watchdog); wrong -> faded and respawned turned,
+//    parked    the tick after the spawn: which way it faces is checked (SpawnAIVehicle's facing
+//              could be mirrored, so a watchdog checks it); wrong -> faded and respawned turned,
 //              at most twice. Boarded -> unparked, pin off -> aboard; nobody within `far` -> fade; a
 //              story mission -> fade (30 s cool-down)
 //    aboard    got out: wrecked -> wreck; on the stand and still -> parked again (+ pin); else away
@@ -25,7 +24,7 @@
 //              plane on the stand -> done (high beeps); otherwise the old one fades and a fresh one
 //              comes now (high beeps).
 //
-//  Several stands (2026-11-14: several flyable planes at the airport): the airport keeps
+//  Several stands: the airport keeps
 //  [plane] airport_count planes (1..6), one per stand of StandAt, each with its own Mem and its own
 //  Tick - so each appears, is boarded, left, wrecked and replaced on its own, by the rules above, with
 //  `best` measured from ITS stand. What the stands share:
@@ -230,7 +229,7 @@ template <class W> inline void Tick(W& w, Mem& m, const Params& p, const Facts& 
 
 // ---------------------------------------------------------------------------------------------
 //  The stands. World coordinates (u), y = the apron (KdTerrain 1.637 inside 3.6 u of every stand
-//  but the runway start, whose west rim is the garage kerb) [P: planes2_work\spotcheck.py over the
+//  but the runway start, whose west rim is the garage kerb) [P: a script sampling the
 //  cells' KdTerrain at 0.25 u, the render obstacles, the props and the 12 static planes' bodies].
 //  Stand 0 is the runway start (the only one on the quay's centre line z 352). The others stand on
 //  the apron south of the quay, hulls clear of the runway corridor (z 349.6..355.6): centres at least
@@ -261,7 +260,7 @@ inline const Stand& StandAt(int i)
 inline int StandCount(int n) { return n < 1 ? 1 : n > kMaxStands ? kMaxStands : n; }
 
 // How close to its stand a stopped plane counts as "back on the stand" (parked again, pinned): the
-// runway start keeps the 20 u it always had; an apron stand 8 u (they are 13 u apart).
+// runway start 20 u; an apron stand 8 u (they are 13 u apart).
 inline float StandRadius(int i, float runwayU) { return StandAt(i).runway ? runwayU : (runwayU < 8.0f ? runwayU : 8.0f); }
 
 // The i-th name of a comma separated list ([plane] airport_models); an empty or missing entry, or
@@ -299,7 +298,7 @@ inline int RecallBeep(const int* codes, int n)
     return out;
 }
 
-// The stand table's own invariants (harness-tested, and checked once by airport.h): the first n stands
+// The stand table's own invariants (unit-tested, and checked once by airport.h): the first n stands
 // are at least minSep apart, only stand 0 is on the runway, every other stand's hull circle (r) stays
 // south of the runway corridor's edge.
 inline bool StandsOk(int n, float minSep, float corridorSouthZ, float r)

@@ -1,7 +1,7 @@
 // =============================================================================================
-//  wanted.h - wanted mode, step 1: police cars and bikes chase you on a debug level (Notes\34).
+//  wanted.h - wanted mode: police cars, bikes, boats and helicopters chase a wanted player.
 //
-//  The game ships a complete traffic-pursuit system (Notes\33 §1): the free-roam Vehicle Thefts
+//  The game ships a complete traffic-pursuit system: the free-roam Vehicle Thefts
 //  side missions use it. A "pursuit record" (a police model + a target) in the world's
 //  population manager makes every traffic vehicle of that model that passes within the record's
 //  radius of you switch to the chase AI (task 0x34) and ram you; it is released back to traffic
@@ -11,23 +11,22 @@
 //    stop  = DelPursuit(release) + zone remove + the saved pool entry back.
 //  It runs from cPopulationManager::Update (lcudrive.cpp), after the original - the system phase
 //  where the population manager edits these same lists, never from inside a vehicle update.
-//  Step 1: the level comes from the ini (debug_level) or Ctrl+Alt+L; crimes, HUD and arrests later.
+//  A level can also be set from the ini (debug_level) or with Ctrl+Alt+L.
 //  The police that chase get a real engine (below): stock, they top out at 7-11 u/s.
-//  Police boats (2026-11-13): the same natives with a boat model. The engine
+//  Police boats: the same natives with a boat model. The engine
 //  already files Enforcer types 4 and 9 under boat traffic - the BoatTraffic gridlock map and the
 //  LittleShips lanes (PopulationManagers vt[43]/vt[44], 0x140180050 / 0x1401800B0) [P] - and the
 //  chase AI has a boat branch (ChaseTask 0x1407460B0, def+0x1D4 == 3) [P]; no shipped script ever
 //  ran a boat pursuit, so how they chase is [U] until the first test. They run only while the
 //  suspect is on the water (the latch in Tick), so a boat weighted in never idles while you drive.
-//  Police helicopters (2026-11-13, at the higher wanted levels): no
+//  Police helicopters (at the higher wanted levels): no
 //  traffic record can drive a Hover vehicle, so wanted_heli.h spawns Police_Responder itself at
-//  levels 4-5 and lcudrive flies it (copter_model.h) from the helicopter hook. Notes\43 has the
-//  research behind both, and the review of 2026-11-13.
-//  Co-op (2026-11-14): each player has their own wanted level, so one can be wanted and not the
+//  levels 4-5 and lcudrive flies it (copter_model.h) from the helicopter hook.
+//  Co-op: each player has their own wanted level, so one can be wanted and not the
 //  other, and each has a meter. Everything about ONE player - heat, level, countdown, grace, arrest,
 //  bust, stun, water, meter - is in Per (g_pl[2]); the police are shared out between the wanted
 //  players unit by unit (wanted_model.h SplitUnits), each pursuit record aimed at its own player.
-//  The officers on foot and the helicopters serve one player, the PRIMARY (g_sus): a v1 limit.
+//  The officers on foot and the helicopters serve one player, the PRIMARY (g_sus).
 // =============================================================================================
 #pragma once
 #include "wanted_model.h"
@@ -159,9 +158,7 @@ static void Init()
 }
 
 // ---------------------------------------------------------------------------------------------
-//  The players (co-op). 2026-11-11: player 2 is chased by the police too - wanted mode
-//  followed ONE suspect, whoever committed the latest crime. 2026-11-14: each player is wanted on
-//  their own. `g_sus` is the player the code is talking about right now:
+//  The players (co-op). Each player is wanted on their own. `g_sus` is the player the code is talking about right now:
 //    * at rest (outside AsPlayer) it is the PRIMARY: the wanted player with the higher level
 //      (wanted::PickPrimary). The officers on foot and the helicopters chase the primary only, and
 //      the helicopter hook (wanted_heli.h HeliFly) reads it between ticks;
@@ -490,9 +487,9 @@ static void ApplyPlan(const World& w, const bool redoIn[2], const Config& cfg)
 
 // ---------------------------------------------------------------------------------------------
 //  The police engine. Pursuers are ordinary traffic on the stock drivetrain: its motor target is
-//  capped at the model's Max Velocity (7-11 u/s for these, Notes\20) and the stock linear drag
-//  (Notes\23, #2) holds them there, while lcudrive's cars do 15-20 - in the first chase (2026-10-24)
-//  they were very easy to get away from. While a police vehicle is CHASING you (one of our models, with
+//  capped at the model's Max Velocity (7-11 u/s for these) and the stock linear drag
+//  (#2) holds them there, while lcudrive's cars do 15-20 u/s, which
+//  makes them easy to get away from. While a police vehicle is CHASING you (one of our models, with
 //  MakePursuer's FC7 bit 0x20 set) it gets what the motorbike gets (bike.h): an exact drive force
 //  through each driven tyre's joint, and quadratic aero in place of the stock drag, the two equal
 //  at `police_top_speed`. Its tyres hold `police_grip` x the stock cornering and braking force.
@@ -535,7 +532,7 @@ static float SpeedOf(void* body)
 
 // PM+0x568: 0x80 traffic slots {cell*, ctl*}; alive while ctl[1] != 0; *cell = ApiVehicle,
 // cell+0x18 / +0x1C = class / type (DelPursuit's walk, 0x140705E10..0x140705E41)
-// Where the player is: their vehicle's body, or on foot the character (ch+0xA8, Notes\29).
+// Where the player is: their vehicle's body, or on foot the character (ch+0xA8).
 static bool YouPos(float out[3])
 {
     void* you = PlayerVehicle();
@@ -712,7 +709,7 @@ static void CopWheel(void* wheel, void* veh, const Cop& cop, const Config& cfg)
 }
 
 // After a chasing police vehicle's Update: the aero that replaces the stock drag (skipped in the
-// drag hook), and its skid bytes (wheel+0x1B0, Notes\36). The game marks a tyre when its spin and
+// drag hook), and its skid bytes (wheel+0x1B0). The game marks a tyre when its spin and
 // the ground speed differ, and the spin is still capped at the model's Max Velocity, so at the
 // boosted speed every tyre would leave marks and squeal. Ours: the game's decision stands while
 // braking, or where the tyre really slides sideways.
@@ -752,14 +749,14 @@ static void CopPost(void* veh, const Cop& cop, float skidLat)
 }
 
 // ---------------------------------------------------------------------------------------------
-//  Crimes (Notes\32 §6, Notes\33 §6), fed on the game thread by lcudrive.cpp's hooks:
+//  Crimes, fed on the game thread by lcudrive.cpp's hooks:
 //    the player-vehicle events fired through 0x1402E4330 (call sites retargeted): a pedestrian
 //    run over, a traffic / AI vehicle hit (a police one = a ram), the vehicle wrecked, a car taken
 //    (a crime unless you wear the police uniform; a police car counts more);
 //    GameObjects::OnCharacterDamage (vtable slot 60): the player hitting a character - a cop, or
 //    anyone who isn't a crook (fighting crooks is Chase's job);
 //    the krawlie hit query (call 0x1400314CA): the player punching a crowd pedestrian;
-//    the ray gun (2026-11-14; "The ray gun" below): its bolt's own krawlie hit query (a pedestrian
+//    the ray gun ("The ray gun" below): its bolt's own krawlie hit query (a pedestrian
 //    frozen), the bolt smashing a street prop or a LEGO object, the bolt hitting a vehicle that is
 //    then destroyed, and - through OnCharacterDamage, which carries the bolt - a character shot.
 // ---------------------------------------------------------------------------------------------
@@ -803,7 +800,7 @@ static bool ContainsI(const char* s, const char* sub)
 }
 
 // Taking a car is police work in the police uniform (COP_CLASSIC, Cop, Police_*), theft in anything else - plain
-// clothes (Civilian_ChaseMcCain) included. (2026-11-25: before, only the robber disguise counted.)
+// clothes (Civilian_ChaseMcCain) included.
 static bool InPoliceUniform(uint8_t* ch)
 {
     const char* dn = DefName(ch);
@@ -854,9 +851,9 @@ static float NearestPolice(const float p[3], float range)
 }
 
 // The vehicle events carry the VEHICLE'S USER DATA at payload+0x10 (each site loads it with
-// 0x1404A8970, minus 0x10), not a character as Notes\32 §6 read it. The run-over and wreck sites
-// fire for any vehicle with a driver - in the 2026-10-25 test the chasing police running people
-// over counted as yours, 8 times in a minute while you stood on foot - so each one counts only for
+// 0x1404A8970, minus 0x10), not a character. The run-over and wreck sites
+// fire for any vehicle with a driver - the chasing police running people over would count as the
+// player's crime even while the player stands on foot - so each one counts only for
 // your vehicle: its user data, or user data whose driver is you. (A character payload still counts.)
 static bool YourVehicleEvent(uint8_t* ud)
 {
@@ -916,7 +913,7 @@ static volatile int      g_incidentBy = 0, g_punchBy = 0;   // whose (0 player 1
 static volatile LONG     g_incidentKind = 0;
 
 // ---------------------------------------------------------------------------------------------
-//  The ray gun (2026-11-14; static analysis, unplayed). A shot is a Bolt: bolt+0x20 = its owner
+//  The ray gun (from static analysis, not verified in play). A shot is a Bolt: bolt+0x20 = its owner
 //  (owner->vt[72]() = the shooter's character, the game's own lookup at every site below),
 //  bolt+0x40 = its BoltType, type+8 = the type's row in the bolt system's table
 //  (LegoCityBolts +0xE1 count, +0xE8 16-byte rows, row+0 = the name's hash; 0x140870CB0).
@@ -1051,7 +1048,7 @@ static void OnVehicleEvent(void* ev, void* payload)
     if (!g_crimesOn || !Me().counts) return;
     if (e == EV_JACKED)
     {
-        // The car-jack itself (a krawlie driver's riding data vt[68], 0x14069CFC0; Notes\38 §1.2):
+        // The car-jack itself (a krawlie driver's riding data vt[68], 0x14069CFC0):
         // payload+0x10 is the jacked car's user data, and you're not in it yet. Yours = a car right
         // next to you, and not one of the officers' own pull-outs. The first few say what they hold.
         if (g_pulling) return;
@@ -1095,8 +1092,8 @@ static void OnVehicleEvent(void* ev, void* payload)
         float yp[3];
         if (!PlayerVehicle() || !YouPos(yp) || NearestPolice(yp, 6.5f) >= 6.5f) return;
         // a collision event has two sides: the police running into a slow or stopped car is not that
-        // car's crime (2026-11-11 co-op: a coasting player 1 became the suspect this way and was busted
-        // while player 2 drove off)
+        // car's crime (otherwise, in co-op, a coasting player 1 becomes the suspect and is busted
+        // while player 2 drives off)
         if (g_recentSpeed[g_sus & 1] < 4.0f)
         {
             static bool s_said = false;
@@ -1171,7 +1168,7 @@ static void OnCrowdPunch(uint8_t* hook)
 }
 
 // ---------------------------------------------------------------------------------------------
-//  The officers' gadgets and the arrest (Notes\32 §4.6, §5.4, §7). NPC cops never fire in this
+//  The officers' gadgets and the arrest. NPC cops never fire in this
 //  game, so a hit is ours to apply with the game's own states: the ray gun = the city Knockdown
 //  context on the player for N s (its duration override cd+0x29C, the "stunned" pose 0xF9), the
 //  grapple = LockInPlace in Grapple_TakeHit, then the same knockdown. While down, the get-up
@@ -1216,7 +1213,7 @@ static int           g_stationWho = 0;  // ...and whose bust it was
 static uint32_t      g_lastTickMs = 0;  // the last director tick in the player's world
 
 // The story-mission signal: missions switch the pause menu's "return to police station" off
-// while they run (Notes\32 §5.3, inferred). Wanted mode stands down then.
+// while they run (inferred). Wanted mode stands down then.
 static bool MissionRunning()
 {
     uint8_t* g = *reinterpret_cast<uint8_t**>(g_base + RVA_GAME);
@@ -1363,8 +1360,8 @@ static void DownTick(float dt)
 }
 
 // The studs. Free roam keeps them in the save's bank (*(u64**)0x141C7E640 = save + 0xFB10, set at
-// 0x140811B18), not in the character's wallet ([ch+0xAA8]+0x320, an in-level count): the
-// 2026-10-25 test read the wallet and took "0 studs" at all 11 busts. The game's own LoseStuds
+// 0x140811B18), not in the character's wallet ([ch+0xAA8]+0x320, an in-level count), so
+// taking studs from the wallet takes 0 in free roam. The game's own LoseStuds
 // 0x1409AD170 picks between the two (0x1409A5A90, from the level's flags) and pops the stud
 // counter; it's called once (type 2 = 1000 base, forced past the invincibility extra), and the
 // balance it moved is then set to exactly `pen` less.
@@ -1403,11 +1400,11 @@ static uint64_t TakeStuds(uint8_t* p, uint64_t pen, char* how, size_t howCap)
     return lost;
 }
 
-// [busted1 2026-11-18] busted: fade out, and only the busted player wakes up outside the police station.
+// [busted1] busted: fade out, and only the busted player wakes up outside the police station.
 #include "wanted_busted.h"
 
 // Busted: does the trip to the station follow? It is the pause menu's own "return to the police
-// station" - a level change to Police_Station_Lobby (Notes\32 §5.3) [P], so it takes the whole game:
+// station" - a level change to Police_Station_Lobby [P], so it takes the whole game:
 // BOTH players go through the loading screen. In co-op that is only done when asked for
 // ([wanted] busted_station_coop = 1); by default the busted player is let go on the spot (studs
 // taken, the grace) and the other one plays on.
@@ -1486,7 +1483,7 @@ static void BustTick(float dt, const Config& cfg)
 }
 
 // NPC characters are heap objects; there is no pool to walk (the "character pool" at 0x141C7F510
-// is the legacy creature array, its count only ever written 0 - Notes\40b §7). A character is in a
+// is the legacy creature array, its count only ever written 0). A character is in a
 // vehicle while the ref the player's own vehicle comes from (ch+0x428 / +0x430) is alive.
 static bool InAVehicle(uint8_t* ch)
 {
@@ -1495,7 +1492,7 @@ static bool InAVehicle(uint8_t* ch)
     return PtrOk(blk) && At<uint32_t>(blk, 4) != 0 && PtrOk(h) && PtrOk(*h);
 }
 
-// The police on foot: officers out of the chasing cars and cops off the street (Notes\38).
+// The police on foot: officers out of the chasing cars and cops off the street.
 #include "wanted_officers.h"
 
 static int OfficerFault(EXCEPTION_POINTERS* ep)
@@ -1568,7 +1565,7 @@ static float Rand01()
 
 // The police helicopters at levels 4-5 (spawned here, flown from lcudrive.cpp's helicopter hook).
 #include "wanted_heli.h"
-// Traffic that flees a chase (the cut Vehicle.DriverlessFlee, 2026-11-15).
+// Traffic that flees a chase (the cut Vehicle.DriverlessFlee).
 #include "wanted_flee.h"
 
 // Wanted mode off, `[`, the unhook - and once after a wanted-mode fault (FaultCleanup): everything it
@@ -1889,7 +1886,7 @@ static void Tick(void* pm, float dt, const Config& cfg, bool on)
         PlayerTick(w, pl, pl == pri, dt, cfg, blocked, mapIn, req[pl], po[pl]);
     }
     // (Empty / parked cars are never a crime: nobody sees them go. Only the car-jack event - a car somebody was
-    //  driving - counts. 2026-11-25: only driven cars.)
+    //  driving - counts.)
     const int lvNow[2] = { g_pl[0].st.level, p2 ? g_pl[1].st.level : 0 };
     const int maxNow = lvNow[0] > lvNow[1] ? lvNow[0] : lvNow[1];
     g_shown = maxNow;

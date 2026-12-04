@@ -1,10 +1,9 @@
 // =============================================================================================
-//  spots_model.h - life at the new places (2026-11-18, Notes\51): the data ("life spots") and every
+//  spots_model.h - life at the new places: the data ("life spots") and every
 //  decision, pure - the same contract as sites_model.h / dino_model.h: plain facts in, the actions
-//  through the caller's World, so test\spots_harness.cpp runs it as is. spots.h is the engine side.
+//  through the caller's World, so it can be unit-tested as is. spots.h is the engine side.
 //
-//  The goal: more life at the new places as part of a beauty and environment pass - people and
-//  cars there, doing their thing (trains too). The new land (Port Atlas, Woods West, the brick sets)
+//  Purpose: people and cars at the new places. The new land (Port Atlas, Woods West, the brick sets)
 //  has collision but no pedestrian network, no lane graph and no crowd zones, so the stock crowd and
 //  traffic never appear there. This puts people and cars there from DATA:
 //
@@ -36,7 +35,7 @@
 //  another point of his group. Nobody within `far` -> removed. Strayed (off the spot, fallen) ->
 //  removed once no player is within `keep`. A story mission, lcudrive off, [spots] enable = 0 ->
 //  the same removal, nothing new. NOTHING is spawned, removed or ordered for `settle` seconds after
-//  a player teleports (Facts.settling - the 2026-11-16 crash, Notes 48 §4.2).
+//  a player teleports (Facts.settling; acting in that window crashed the game).
 // =============================================================================================
 #pragma once
 #include <cmath>
@@ -47,9 +46,9 @@
 
 namespace spm {
 
-enum : int { kMaxSpots = 160, kMaxPts = 800,   // [summit1 beauty1 2026-11-30] was 96 / 512 (94 / 403 used before Frostcap)
-             /* round3: */   // [round3] was 40 / 240: env1 + fresco + marina + southwest + the Wilds + headroom
-              kMaxCars = 64, kMaxRoutes = 8, kMaxWps = 1024, kMaxPeople = 16 };   // [gullwater1] cars was 48
+enum : int { kMaxSpots = 160, kMaxPts = 800,   // table capacities: spots, points
+             // (every mod area plus headroom)
+              kMaxCars = 64, kMaxRoutes = 8, kMaxWps = 1024, kMaxPeople = 16 };   // parked cars, routes, waypoints, people at once
 
 // ---- what a point is for ---------------------------------------------------------------------
 enum Act : int { aLook = 0, aPhoto, aWait, aWork, aSit, aEat, aFish, aScope, aPlay, aSun, aChat, kActs };
@@ -67,7 +66,7 @@ inline int ActFromName(const char* s)
 inline bool ActIsPose(int a) { return a == aSit || a == aEat || a == aFish || a == aScope || a == aSun; }
 
 // ---- who --------------------------------------------------------------------------------------
-enum Cast : int { cVisitors = 0, cFamilies, cPassengers, cWorkers, cStaff, cPicnic, cBeach, cWalkers, cRangers, cAnglers, cMedieval, cWestern, cSpacefolk, kCasts };   // [round3] + rangers, anglers; [era1] + medieval, western, spacefolk
+enum Cast : int { cVisitors = 0, cFamilies, cPassengers, cWorkers, cStaff, cPicnic, cBeach, cWalkers, cRangers, cAnglers, cMedieval, cWestern, cSpacefolk, kCasts };   // [era1]: medieval, western, spacefolk
 inline const char* CastName(int c)
 {
     static const char* n[] = { "visitors", "families", "passengers", "workers", "staff", "picnic", "beach", "walkers", "rangers", "anglers", "medieval", "western", "spacefolk" };
@@ -104,7 +103,7 @@ inline int CastMembers(int cast, const Member** out)
         { "Pedestrian_Beach", "Surfer" }, { "Pedestrian_Beach", "SurferGirl" }, { "Pedestrian_Beach", "Lifeguard" },
         { "Pedestrian_Beach", "SurferDude" }, { "Pedestrian", "FemaleC" }, { "Pedestrian", "MaleE" },
     };
-    // [round3] the Wilds (Notes 60 section 6): forest rangers (AITypes Character.Enforcer_Forest, the civilian
+    // the Wilds: forest rangers (AITypes Character.Enforcer_Forest, the civilian
     // NPC_ForestRanger01-03 - not "ForestRanger" = Cop_ForestRanger) and anglers (the Fisherman minifigure is a
     // collectable character, Character.Collectable; country folk and a sailor make up the rest) [P data, I spawn].
     static const Member rangers[] = {
@@ -114,7 +113,7 @@ inline int CastMembers(int cast, const Member** out)
         { "Collectable", "Fisherman" }, { "Pedestrian_Farmlands", "FarmerC" }, { "Pedestrian_Harbour", "Sailor" },
         { "Pedestrian_Farmlands", "Hillbilly" }, { "Pedestrian", "MaleB" },
     };
-    // [era1] era theme zones (Notes 91): people in fitting outfits.  Mostly the collectable minifigures (AITypes
+    // [era1] era theme zones: people in fitting outfits.  Mostly the collectable minifigures (AITypes
     // Character.Collectable, the class the anglers' Fisherman comes from) plus country folk / astronauts [P data, I spawn].
     static const Member medieval[] = {
         { "Collectable", "Highlander" }, { "Collectable", "Musketeer" }, { "Collectable", "Butcher" }, { "Collectable", "Lumberjack" },
@@ -381,10 +380,10 @@ struct Params
     float fellU = 3.0f;        // this far under his spot = fell through / off
     float arriveU = 0.45f;     // this close to the point = there
     float walkShare = 0.35f;   // [spots] walk: of a group point's turns, this share is a walk
-    float actMinS = 4.0f, actMaxS = 10.0f;   // between a person's turns (11-30: was 5-14 s)
+    float actMinS = 4.0f, actMaxS = 10.0f;   // s between a person's turns
     float walkSpeed = 0.55f;   // u/s, for the walk's time-out only (the game's walk is ~0.6)
     float nightShare = 0.5f;   // [spots] night: the share of each spot's people out after dark
-    // awareness (2026-11-30, Notes 51 §10): what they do about what goes on round them
+    // awareness: what they do about what goes on round them
     float lookU = 5.0f;        // a player on foot this close: he turns to look at him
     float lookOffU = 7.0f;     // ... and back to what he was doing once the player is this far
     float lookEveryS = 2.5f;   // the look is renewed this often (the player moves)
@@ -394,7 +393,7 @@ struct Params
     float asideU = 2.2f;       // a slow car coming at him: he steps this far off its line
     float asideS = 3.0f;       // ... and back after this long (the car gone)
     float backAfterS = 1.0f;   // up again / safe again: this long, then he walks back to his point
-    // [daylife] (2026-12-01, Notes 40b §13): the share of each spot's people out at this hour (the village curve;
+    // [daylife] the share of each spot's people out at this hour (the village curve;
     // 1 = as the data says). Over it, the extra ones go indoors - only with no player within indoorsU of them.
     float share = 1.0f;
     float indoorsU = 30.0f;
@@ -459,7 +458,7 @@ struct Person
     bool  posed;               // his standing order (face / pose) is in force
     bool  gesturing;           // a one-shot gesture runs
     uint32_t rng;
-    // awareness (11-30)
+    // awareness
     uint8_t react;             // React
     bool  looking;             // he is turned to a player
     float reactT;              // s in this reaction
@@ -484,7 +483,7 @@ struct Facts                   // one person, this tick
     bool  samePm;
     bool  hold;                // another slot is spawning: do not begin
     int   wantSpot, wantPt;    // idle slots: PickSpawn's answer for this tick (-1 = nothing to do)
-    // awareness (11-30)
+    // awareness
     bool  knocked;             // thrown (ragdoll) / in a hit reaction / knocked down: no orders now
     bool  lookOk;              // a player on foot near enough to matter
     float lookD;               // ... how far, u
@@ -587,7 +586,7 @@ inline bool Strayed(const Data& d, const Person& m, const Facts& f, const Params
 // W must have: int Spawn(int spot, int pt, float t)  (0 ok, 1 again next tick, else failed);
 // void AbandonSpawn(); void Stand(int pt); bool Gesture(int pt); bool Walk(int pt); void Remove(const char*);
 // void Purge(); void Forget(const char*); void Dropped(); void Say(const char* fmt, ...);
-// (11-30) bool Flee(const float to[3]) (a run); bool StepTo(const float to[3]) (a few steps); void LookAt(const float p[3]);
+// bool Flee(const float to[3]) (a run); bool StepTo(const float to[3]) (a few steps); void LookAt(const float p[3]);
 // bool Wave().
 template <class W> inline void SetState(W&, Person& m, int s) { m.state = s; m.t = 0.0f; }
 
@@ -616,7 +615,7 @@ template <class W> inline void Tick(W& w, const Data& d, Person* people, int nPe
         Reset(m); m.cool = 5.0f;
     }
     if (!f.world) return;
-    // Just after a teleport (Notes 48 §4.2): nothing new, nothing removed, no orders. A spawn already
+    // Just after a teleport: nothing new, nothing removed, no orders. A spawn already
     // under way is dropped (its preload given back) - it begins again once things have settled.
     if (f.settling)
     {
@@ -674,7 +673,7 @@ template <class W> inline void Tick(W& w, const Data& d, Person* people, int nPe
                 if ((people[i].state == pActing || people[i].state == pWalking) && people[i].spot == m.spot) { ++here; last = i; }
             if (here > SpotLimit(d.spots[m.spot], p, false) && last == self) { Leave(w, m, "going indoors (the hour)"); break; }
         }
-        // ---- awareness (11-30): knocked down, a danger, then back to his point ----
+        // ---- awareness: knocked down, a danger, then back to his point ----
         m.reactT += f.dt;
         if (m.waveCool > 0.0f) m.waveCool -= f.dt;
         if (f.knocked)
@@ -837,7 +836,7 @@ inline bool Settling(const Settle& s) { return s.left > 0.0f; }
 //  It aims at the current waypoint and takes the next when within reachU of it or past it. It slows
 //  for the bend (the angle to the waypoint after the current one) and STOPS for a player ahead
 //  within stopU, or anywhere within bumperU. The steering sign is checked against what the car does
-//  (the steer-handedness class of silent sign-composition bug): if it keeps turning away
+//  (a wrong sign would otherwise go unnoticed): if it keeps turning away
 //  from the side it is steered to, the sign is flipped, once, and said.
 // ---------------------------------------------------------------------------------------------
 struct DriveParams
@@ -994,7 +993,7 @@ template <class W> inline void CarTick(W& w, CarMem& m, const CarParams& p, cons
     }
     if (m.state == cSpawning && (!f.on || !f.world)) { w.AbandonSpawn(); m.state = cIdle; m.t = 0.0f; m.cool = 5.0f; }
     if (!f.world) return;
-    if (f.settling && m.state != cSpawning) return;                     // nothing new, nothing faded (Notes 48 §4.2)
+    if (f.settling && m.state != cSpawning) return;                     // nothing new, nothing faded
     const bool wanted = f.on && !f.mission;
     switch (m.state)
     {

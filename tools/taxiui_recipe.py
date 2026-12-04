@@ -1,6 +1,6 @@
-"""taxiui_recipe.py - the recipe Setup uses to build Mods\\TaxiUI\\taxiui.dds on the player's PC (Notes 70, 0.1.3).
+"""taxiui_recipe.py - the recipe Setup uses to build Mods\\TaxiUI\\taxiui.dds on the player's PC.
 
-The Frantic Fares HUD atlas (World\\cut\\taxiui\\make_taxiui.py, Notes 79 sections 7 / 8) is made of the game's own
+The Frantic Fares HUD atlas (World\\cut\\taxiui\\make_taxiui.py) is made of the game's own
 gui\\textures\\taxiui art, so it is never shipped. This writes `taxiui.recipe`: which stock archive entries to decode
 (archive, file index, decoded size, MD5 of the decoded bytes), where each goes in the atlas, and the text masks of the
 seven composed banners (our own text, rendered here in Segoe UI Bold exactly as make_taxiui.py renders it). Setup

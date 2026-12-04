@@ -1,6 +1,6 @@
 // =============================================================================================
-//  barricade.h - [barricade1] police roadblocks ahead of a wanted driver (2026-12-01, Notes 113).
-//  The decisions are barricade_model.h's (pure; test\barricade_harness.cpp); the road network is
+//  barricade.h - [barricade1] police roadblocks ahead of a wanted driver.
+//  The decisions are barricade_model.h's (pure, unit-tested); the road network is
 //  barricade_roads.h (generated from the installed roadtraffic.glm). This is the engine side, run from
 //  cPopulationManager::Update after the boats (bk::Run in PMThunk; its own fault switch).
 //
@@ -14,7 +14,7 @@
 //      the script blockers' call). They are ordinary vehicles: rammed, they are pushed, spun and broken the
 //      stock way; a player may take one (it is his then: unparked and forgotten);
 //    * officers on foot behind them ([barricade] officer_types of class Enforcer, shipped cop characters - no
-//      new character definition, Notes 80): CreateAICharacter's core (dino.h's call), script-held, facing the
+//      new character definition): CreateAICharacter's core (dino.h's call), script-held, facing the
 //      driver (wanted_officers.h OrderFace). A player on foot near one hands them to wanted mode's officers on
 //      foot (wd::AddOfficer) - they chase, fight and cuff like the officers who leave their cars.
 //  Removed (barricade_model.h Judge): out of every view once despawn_behind behind the driver, or once he took
@@ -24,15 +24,15 @@
 //  Spawning: one piece per world update and only on this spawner's turn (spawn_turn.h, sitem::kTurnBarricade);
 //  one preload outstanding; a piece not made within 6 s and the rest of that roadblock is abandoned; if its
 //  spot comes into view while it is being built, the rest is not made.
-//  Engine facts (Notes 113 section 2; check_barricade1.py checks every one against the exe bytes):
+//  Engine facts (each checked against the exe bytes):
 //    [P] CreateAIVehicle 0x140106350 calls SpawnAIVehicle 0x1406FE560 (at 0x140106566) - ap::FN_SPAWN.
 //    [P] CreateAICharacter 0x1401066C0 calls 0x1406FE180 (at 0x140106857) - dn::FN_SPAWN.
 //    [P] Vehicle_SetParked 0x14011B140 calls 0x140194170 (at 0x14011B24C) - ap::FN_PARK.
 //    [P] Vehicle_Destroy 0x1401183B0 calls the user data's vt[13] (call [rax+0x68] at 0x1401184BF).
 //    [P in game] all four used the same way by airport.h / sites.h (cars, parked) and dino.h / four1 (characters).
 //    [I] Enforcer characters spawn from the DLL like RideableCreature / Player do; parked script cars are pushed
-//        when rammed (they are ordinary Dyno bodies, the airport's parked planes were never rammed in a play).
-//    [U] until played: that cars 130+ u ahead are not drawn (the far view is ~90 u; vehicles may have their own
+//        when rammed (they are ordinary Dyno bodies; the airport's parked planes were never rammed in testing).
+//    [U] not confirmed in play: that cars 130+ u ahead are not drawn (the far view is ~90 u; vehicles may have their own
 //        draw radius); that a character made on a cell not yet streamed in waits for its ground (a fall is caught:
 //        a piece 6 u below where it was made is removed); the handover to the officers on foot.
 // =============================================================================================

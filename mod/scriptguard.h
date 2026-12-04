@@ -1,7 +1,7 @@
 // =============================================================================================
-//  scriptguard.h - [scriptcrash1 2026-12-02] the level-script runner, watched. Notes 117.
+//  scriptguard.h - [scriptcrash1] the level-script runner, watched.
 //
-//  The crash family 0x14065411F (2026-11-30 15:55, 2026-12-02 17:41) and 0x14065CEEC (2026-11-29 15:07):
+//  The crashes at 0x14065411F and 0x14065CEEC:
 //  a running .sf script reads a variable-stack entry that is not an SVar (0x19F; FFFF100F0E080403; a null
 //  vtable) and dies in the variable push / the OR operator. The WER dumps hold no heap, so the script could
 //  not be named after the fact. This header does two things at the one call that runs every level script,

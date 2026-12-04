@@ -1,9 +1,9 @@
 // =============================================================================================
-//  boatphys_model.h - [boatphys1] the player's boat: planing hull, swell, wakes, jumps (2026-11-29,
-//  Notes 96). Pure (no engine calls): boatphys.h feeds it a snapshot of the boat's body after the stock
+//  boatphys_model.h - [boatphys1] the player's boat: planing hull, swell, wakes, jumps.
+//  Pure (no engine calls): boatphys.h feeds it a snapshot of the boat's body after the stock
 //  ApiVehicleBoat::Update and writes back the two velocities it returns. test\boatphys_harness.cpp runs it.
 //
-//  What the stock boat is [P, Notes 96 section 1]: no hull at all. 0x1404EC940 holds the origin 0.25 u above
+//  What the stock boat is [P]: no hull at all. 0x1404EC940 holds the origin 0.25 u above
 //  the water with a velocity servo (vy += (clamp(waterY + 0.25 - y, +-5) - vy) * 30 * dt), 0x1404DDBB0 turns
 //  the body toward a yaw / pitch / roll target with an angular-velocity servo, and one ContactJoint
 //  ([veh+0xFE8]+8, 0x1404E2BE0) drags it toward the drivetrain speed (capped at the def's Max Velocity, 5 u/s
@@ -499,9 +499,8 @@ inline Out Step(State& st, const In& in, const TierP& tp, const Params& p, const
     float A = tp.accel * (boosting ? (tp.boost_top * tp.boost_top) / (top * top) : 1.0f);
     float aF = 0.0f;
     const float prop = wetStern > 0.0f ? 1.0f : 0.0f;
-    // boatphys11: only the reverse input (+0x10) drives astern. boatphys1-10 also reversed on brake / handbrake below 1.5 u/s -
-    // and moving backwards the game hands the throttle trigger in as the brake (the car scheme), so throttle after a reverse
-    // kept it reversing until a crash or a new driver (2026-11-30 20:27 log: -5.4 u/s, the reverse top, for 30 s).
+    // Only the reverse input (+0x10) drives astern. Brake / handbrake must not reverse: moving backwards the game hands
+    // the throttle trigger in as the brake (the car scheme), so throttle after a reverse would keep the boat reversing.
     const float fwdBack = std::fmax(thr, std::fmax(brk, hb));                // moving backwards: anything but reverse = stop it
     if (vf > 1.5f && stopIn > 0.0f) aF -= tp.brake * stopIn * (0.3f + 0.7f * prop);
     else if (vf < -0.8f && fwdBack > 0.05f) aF += tp.brake * fwdBack * (0.3f + 0.7f * prop);   // going astern: brake it to a stop

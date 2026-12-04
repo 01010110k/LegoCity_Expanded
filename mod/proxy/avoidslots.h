@@ -1,5 +1,5 @@
 // =============================================================================================
-//  avoidslots.h - the engine's AI avoidance table: 64 -> 128 places (Notes 115 section 7).
+//  avoidslots.h - the engine's AI avoidance table: 64 -> 128 places.
 //
 //  MechAIAvoidanceSystem (*0x1417EC780, built once during the game's start-up) keeps every avoidable actor -
 //  traffic, players, their cars, every character - in ONE fixed pool of 64 places. A traffic car that finds the

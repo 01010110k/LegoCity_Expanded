@@ -1,6 +1,6 @@
 // =============================================================================================
 //  replay_model.h - [replay1] replay completed side missions: the pure part (no game memory
-//  access of its own; the harness runs all of it). Notes\84-replay-side-missions.md.
+//  access of its own; the harness runs all of it).
 //
 //  What a "gate" is [P, exe + lcu.lego_city.jobleveltree]: a side-mission job starts when its
 //  JobScheduleComponent condition holds; for all 76 jobs in replay_table.h that condition contains

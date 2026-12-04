@@ -1,7 +1,7 @@
 // =============================================================================================
-//  offroad_model.h - [offroad1] loose ground: off-road vehicles keep their grip (Notes 116).
+//  offroad_model.h - [offroad1] loose ground: off-road vehicles keep their grip.
 //
-//  What the game does (measured 2026-12-02, Notes 116):
+//  What the game does (measured):
 //    * every wheel's ray hit carries the collision face's Dyno material id; the suspension
 //      0x1404DAB30 stores it at wheel+0x1C0 (0x1404DB020; +0x1C4 = TerrainType, +0x1C8 = TerrainExtra);
 //    * 0x1404AF510 builds a 24-slot table per vehicle at veh+0x3E0: slot = Dyno material id
@@ -22,14 +22,14 @@
 // =============================================================================================
 #pragma once
 
-#define OFFROAD1 1                       // lets a harness tell a merged model.h from an older one
+#define OFFROAD1 1                       // lets a test tell this model.h from an older one
 
 namespace offr {
 
 static const int kSlots = 24;            // veh+0x3E0 .. +0x4A0 (0x1404AF900: cmp ebx, 0x18)
 static const int kNameCap = 512;
 
-// The Dyno material table's names, index = the id at wheel+0x1C0 (0x140AC6220, read 2026-12-02)
+// The Dyno material table's names, index = the id at wheel+0x1C0 (0x140AC6220)
 static const char* const kMatName[21] = {
     "Plastic", "Heavy LEGO", "Ice", "Rag Doll", "Earth", "Stone", "Marble", "Metal", "Grass", "Feather",
     "Light Plastic", "Brick", "Sandbag", "Rubber", "Vehicle", "Helium", "Tarmac", "Sand", "Dirt", "Mud", "Railway Tracks" };
@@ -38,7 +38,7 @@ static inline const char* MatName(int id) { return (id >= 0 && id < 21) ? kMatNa
 struct Params
 {
     int   enable            = 1;
-    float offroad_grip      = 0.75f;     // share of the lost grip given back to an off-road vehicle (0 = as before, 1 = tarmac grip)
+    float offroad_grip      = 0.75f;     // share of the lost grip given back to an off-road vehicle (0 = stock, 1 = tarmac grip)
     float road_grip         = 0.25f;     // the same for every other car
     float offroad_breakaway = 0.5f;      // off-road vehicles on loose ground: x the grip a sliding tyre loses ([feel] breakaway)
     uint32_t surfaces       = (1u << 8) | (1u << 17) | (1u << 18) | (1u << 19);   // loose ground: Grass, Sand, Dirt, Mud

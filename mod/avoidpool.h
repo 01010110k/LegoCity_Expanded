@@ -1,6 +1,5 @@
 // =============================================================================================
-//  avoidpool.h - [traffix1 2026-12-02] the game's AI avoidance table has 64 places; traffic keeps its share
-//  (Notes 115).
+//  avoidpool.h - [traffix1] the game's AI avoidance table has 64 places; traffic keeps its share.
 //
 //  WHAT THE ENGINE DOES [P, LEGOLCUR_DX11.exe 1.0]:
 //    * MechAIAvoidanceSystem `*0x1417EC780` keeps every "avoidable actor" in ONE inline pool at +0xD8:
@@ -28,8 +27,8 @@
 //       the original runs unchanged, its answer is only looked at.
 //    3. A census line a minute ("    avoid: ..."), and "!!! avoid:" the first time the table is full.
 //  [traffic] avoid_guard = 0 -> 1 and 3 only (the census still runs). Pause / Ctrl+Alt+U: Uninstall.
-//  [avoid128 2026-12-03] the dinput8 proxy can enlarge the table to 128 places before the game builds it
-//  (proxy\avoidslots.h, [traffic] avoid_places, Notes 115 section 7): the pool's count then lives at pool+0x2400.
+//  [avoid128] the dinput8 proxy can enlarge the table to 128 places before the game builds it
+//  (proxy\avoidslots.h, [traffic] avoid_places): the pool's count then lives at pool+0x2400.
 //  The layout is read from the add's own code (0x14078C917), so census, guard and reserve follow either size.
 //  Needs (before it): Log, g_base, PtrOk, hooks.h (CallPatch / ApplyPatch / RemovePatch).
 // =============================================================================================
@@ -127,8 +126,8 @@ static bool Kinds(int out[3])
 }
 
 // May the mod add one more character / vehicle now? (game thread)
-// reserve < 0 = [traffic] avoid_reserve; the ragdoll passes its own smaller one ([ragdoll] avoid_reserve, ragdollfix
-// 12-03: a thrown person holds his place for seconds, and 16 refused 9 in 10 of its turns).
+// reserve < 0 = [traffic] avoid_reserve; the ragdoll passes its own smaller one ([ragdoll] avoid_reserve:
+// a thrown person holds his place for seconds, and a reserve of 16 refused 9 in 10 of its turns).
 static bool Room(int who, int reserve = -1)
 {
     if (!g_live || !g_guard) return true;

@@ -1,11 +1,10 @@
 // =============================================================================================
-//  marina.h - marinas, moored / anchored boats and boat STATIONS (2026-11-19, marina1, Notes\56).
-//  The decisions are in marina_model.h (pure; test\marina_harness.cpp); the vehicle state machine
+//  marina.h - marinas, moored / anchored boats and boat STATIONS (marina1).
+//  The decisions are in marina_model.h (pure, unit-tested); the vehicle state machine
 //  is sites_model.h's and the engine calls are sites.h's (si::World: SpawnAIVehicle, park, pin,
 //  fade, weak refs, the facing watchdog). This file only adds the slots and the post presses.
 //
-//  The goal (2026-11-19): marinas with spawnable boats, and a kind of summon station for the
-//  boats. The marina geometry (jetties, fingers, MARINA signs, the striped posts with a
+//  Purpose: marinas with spawnable boats, and stations that summon a boat. The marina geometry (jetties, fingers, MARINA signs, the striped posts with a
 //  boat sign, lamps) is World\marina's PATCH layer; this is where the boats come from:
 //    berth1..12   [marina] - a boat that waits there like a [sites] stand (moored at a marina
 //                 finger, or "anchored" out in open water with no map pin). Taken: yours; left
@@ -18,7 +17,7 @@
 //    si::Tick calls Tick() at its end, in the same population-manager update, with the same
 //    `spawned` flag (one SpawnAIVehicle call per update between them), the same spawner turn
 //    (spt kTurnSites - si::World::Spawn checks it), the same teleport hold (4 s after a jump > 12 u:
-//    Notes 48 §4.2's crash), the same story-mission / lcudrive-off rules; a stand and a marina boat
+//    spawning in that window can crash), the same story-mission / lcudrive-off rules; a stand and a marina boat
 //    never spawn at the same time (g_extraBusy / the stands' spawning states) or onto each other
 //    (g_extraNear / the stands' positions). si::Release (unhook, a fault in the stands code) calls
 //    Release() here: every boat faded unless a player is in it or within 8 u (then it stays, ours no

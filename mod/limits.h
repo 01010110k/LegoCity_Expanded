@@ -1,8 +1,7 @@
 // =============================================================================================
-//  limits.h - [limits1 2026-11-27] a once-a-minute census of the engine's fixed-size tables.
+//  limits.h - [limits1] a once-a-minute census of the engine's fixed-size tables.
 //
-//  The level table (Notes 74) was a hard limit nobody knew about until it was full. The engine survey
-//  (Notes\76-engine-survey\limits.md) lists the others; several can only be read while the game runs.
+//  The engine has fixed-size tables (the level table is one); several can only be read while the game runs.
 //  This module only READS and logs: one "limits:" line a minute with the current fill of each table, and a
 //  "!!! limits" line the first time one passes 80 % (and again at 95 %). Nothing is changed in the game.
 //
@@ -72,7 +71,7 @@ static void Init(uintptr_t base, bool on)
     g_scenePatch.replacement = reinterpret_cast<void*>(&Hook_SceneCtor);
     const bool ok = ApplyPatch(base, g_scenePatch);
     Log("limits census: on, one \"limits:\" line a minute%s\n", ok ? "" : " (physics count not available: the scene constructor call is not the expected one)");
-    { char cs[16] = "?"; GetEnvironmentVariableA("LCU_CHAR_SLOTS", cs, sizeof cs);   // [chars1] Notes 80
+    { char cs[16] = "?"; GetEnvironmentVariableA("LCU_CHAR_SLOTS", cs, sizeof cs);   // [chars1]
       Log("character definitions: cap %d (loader result %s: 1 = 2048, -1 = lcu_stock_char_table.txt, -2 = not this exe / too late, -4 = write failed)\n",
           *reinterpret_cast<const int*>(base + 0x835DB4), cs); }
 }
@@ -148,7 +147,7 @@ static void Tick(double t, void* pm)
     __try { uint8_t* sap = Sap(); if (PtrOk(sap)) { v[rPhys] = *reinterpret_cast<int*>(sap + 0x18); const int cap = *reinterpret_cast<int*>(sap + 0x1C); if (cap > 0 && cap < 1000000) g_rows[rPhys].cap = cap; } }
     __except (EXCEPTION_EXECUTE_HANDLER) {}
     v[rChar] = RdHeap32(0x17EBD38, 0xE0);
-    { const int c = Rd32(0x835DB4); if (c == 0x400 || c == 0x800) g_rows[rChar].cap = c; }   // [chars1] the registry cap as the loader left it (Notes 80)
+    { const int c = Rd32(0x835DB4); if (c == 0x400 || c == 0x800) g_rows[rChar].cap = c; }   // [chars1] the registry cap as the loader left it
     __try
     {
         if (PtrOk(pm))
@@ -176,7 +175,7 @@ static void Tick(double t, void* pm)
         if (n < 0 || n >= static_cast<int>(sizeof line) - 1) break;
     }
     Log("    limits:%s\n", line);
-    {   // the main engine heap MEM1 (exe+0x1A4E5F0; its out-of-memory report 0x1402DF830 prints these two [P 11-29 dump])
+    {   // the main engine heap MEM1 (exe+0x1A4E5F0; its out-of-memory report 0x1402DF830 prints these two [P, from a crash dump])
         typedef uint64_t (__fastcall* MemFn)(void* heap);
         void* heap = reinterpret_cast<void*>(s_base + 0x1A4E5F0);
         uint64_t fr = 0, lg = 0;

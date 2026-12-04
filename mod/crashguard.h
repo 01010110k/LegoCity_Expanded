@@ -1,20 +1,20 @@
 // =============================================================================================
-//  crashguard.h - [crashguard 2026-11-19] guards at the three engine sites that crashed the evening of
-//  2026-11-19 (after streamfix). All three are stock code that trusts something the mod's busier world
+//  crashguard.h - [crashguard] guards at three engine sites that crashed with the mod installed.
+//  All three are stock code that trusts something the mod's busier world
 //  (and split-screen's double streaming) breaks. Nothing here changes gameplay; each guard only turns a
-//  certain access violation into the engine's own "nothing here" path. Notes: Notes\66-crash-guards.md.
+//  certain access violation into the engine's own "nothing here" path.
 //
 //  1. holder  - RigidObjectHelper's message handler 0x1404B9730 looks up the level holder of the message's
 //               object, 0x140512DC0(*(void**)0x141C402D8, *(u16*)(obj+4)), and reads holder+0xD8 without a null
-//               test (dumps 5008 / 25692: id 0xFFFF -> null -> AV at 0x1404B9768; same at 0x1404B97C0). Both
+//               test (crash dumps: id 0xFFFF -> null -> AV at 0x1404B9768; same at 0x1404B97C0). Both
 //               lookups are re-targeted to Holder(): a missing holder becomes a zeroed stand-in, so +0xD8 reads 0
 //               and the handler's own `je 0x1404B97E2` (return) is taken.
 //  2. levelor - 0x140511D60 resolves a level holder inline (table 0x141C402D8, else r12 = 0) and then does
-//               `or [rdi+0xE0], ecx` (dump 29000: rdi = 0 -> AV at 0x140511F54). The 6-byte `or` becomes
+//               `or [rdi+0xE0], ecx` (crash dump: rdi = 0 -> AV at 0x140511F54). The 6-byte `or` becomes
 //               `call stub ; nop`; the stub skips the `or` when rdi is 0. rdi is not read again before 0x1405120F7
 //               resets it [P].
 //  3. pool    - the engine pool allocator 0x1402E7060 pops a lock-free free list (head at pool+0x30+8*class) and
-//               trusts the head. Dump 32000: the ScriptMemory pool (*0x141C6C688) head was 0x140033BF0, a code
+//               trusts the head. In a crash dump the ScriptMemory pool (*0x141C6C688) head was 0x140033BF0, a code
 //               address (a ReferenceCounted object destroyed twice left its vtable where the free link belongs);
 //               the next alloc built an SCmdAction there -> AV at 0x140660BB2. The station crash (0x1402E70F0,
 //               head 3) is the same class. The 12-byte NOP at 0x1402E70E4 (after the null test, before the pop
@@ -131,13 +131,13 @@ inline int EmitLevelOrStub(uint8_t* p, volatile LONG* counter)
     return a.n;
 }
 
-// [edgeguard 2026-11-24] The cell stub: the two conversions of pos -> cell, but a NEGATIVE coordinate gives -1
+// [edgeguard] The cell stub: the two conversions of pos -> cell, but a NEGATIVE coordinate gives -1
 // (cvttss2si truncates toward zero, so -0.99..-0.0 became row / column 0: the strip 30 u outside the grid's
 // north and west edge counted as the edge cells). The function's own `js` tests then return "no cell".
 // Why it matters: the "is the ground loaded here" helper 0x1404A1910 asks for the cell under each corner of a
 // vehicle. Driving north over z 480 (the Wilds), the streaming's own cell leaves the grid and the row-0 cells
 // unload while the vehicle's rear corners still map to one of them -> "not loaded" -> the vehicle is held for
-// good (the freezes of 2026-11-24 at (-451, 480), bike and truck). Clobbers r9 only (volatile, unused there).
+// good (seen at (-451, 480) with a bike and a truck). Clobbers r9 only (volatile, unused there).
 inline int EmitCellStub(uint8_t* p)
 {
     Asm a(p);
@@ -168,12 +168,12 @@ static void* __fastcall Holder(uint8_t* table, uint32_t id)
     return g_zeroHolder;
 }
 
-// ---- [slots 2026-11-26] the level table is full -------------------------------------------------------------------
-// ROOT CAUSE of the "object whose level is gone" family (dumps 20132 and 34852, co-op): the level-holder table
+// ---- [slots] the level table is full -------------------------------------------------------------------
+// ROOT CAUSE of the "object whose level is gone" family (co-op crash dumps): the level-holder table
 // (*0x141C402D8, holders at +0x18 + 8*i) and its static twin 0x141C402F0 (16 B per slot: holder, object) have
 // 0x800 slots. The level constructor 0x1405108xx takes one with 0x140511650(table, level) (linear search for a
-// free slot, `cmp ebx, 0x800`) and keeps the result in level+0x78 - which is -1 when every slot is taken. Both dumps:
-// 2,048 of 2,048 used (an earlier single-player dump: 1,106). A level with index -1 gives its objects id 0xFFFF
+// free slot, `cmp ebx, 0x800`) and keeps the result in level+0x78 - which is -1 when every slot is taken. In those dumps
+// 2,048 of 2,048 were used (in a single-player dump: 1,106). A level with index -1 gives its objects id 0xFFFF
 // (-> the null holder lookups above), and when its load completes, 0x140514736 indexes the twin with -1:
 // slot[-1] is the table lock's name pointer, taken for an object and released -> AV at 0x140514761.
 //   * SlotStub: at 0x140514736 (`movsx rbx, word [rdi+0x78]`), a negative index skips the store and resumes at
@@ -352,8 +352,8 @@ static void Init(uintptr_t base, bool on)
     }
     else Log("  guard holder REFUSED: the code after the lookups is not the expected one\n");
 
-    // 1b. [holder2 2026-11-26] the same lookup, six more callers that hand the result straight to
-    // 0x1404B6810(holder, out) = "the object at holder+0xF8" without a null test (dump 20132, co-op, 35 s after
+    // 1b. [holder2] the same lookup, six more callers that hand the result straight to
+    // 0x1404B6810(holder, out) = "the object at holder+0xF8" without a null test (a co-op crash dump, 35 s after
     // the level came up: 0x14050BA5D -> null -> 0x1404B6810 -> AV at 0x1406341F4 reading 0xF8). With the zeroed
     // stand-in, 0x1406341C0 reads 0 at +0xF8 and returns out = 0; every caller below tests out (or holder+0xD8,
     // also 0) and leaves [P: 0x50BA5D, 0x50BAD8, 0x4E8693, 0x5BDAC2, 0xA2C11C; 0x4B68C9 does not test at once -

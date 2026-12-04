@@ -1,5 +1,5 @@
 // =============================================================================================
-//  bike.h - the engine side of the motorbike stunts (the model is bike_model.h, Notes\31).
+//  bike.h - the engine side of the motorbike stunts (the model is bike_model.h).
 //
 //  ApiVehicleBike::Update (slot 91, 0x1404EAFC0) runs the base vehicle update (FlightAlign is in
 //  there), the wheels, the drivetrain, the steering and the lean drive. For the player's bike
@@ -27,7 +27,7 @@ static bike::Params ParamsFrom(const Config& c)
     return p;
 }
 
-// The skid byte the game's marks / squeal / smoke read (wheel+0x1B0, Notes\36): the game sets it
+// The skid byte the game's marks / squeal / smoke read (wheel+0x1B0): the game sets it
 // from the wheel's spin against the ground, and the spin is still the stock engine's (capped near
 // 6.5 u/s) - at lcudrive's speed it would always "skid". Ours: the tyre really sliding sideways.
 static void SkidByte(void* wheel, const float lv[3], const float av[3], const float cm[3], const float right[3])
@@ -87,11 +87,11 @@ static void LogNewBike(void* veh, void* front, void* rear)
 }
 
 // ---------------------------------------------------------------------------------------------
-//  The engine. The stock bike's drivetrain tops out near 6.5 u/s (2026-10-23 ride; lcudrive's cars
+//  The engine. The stock bike's drivetrain tops out near 6.5 u/s (lcudrive's cars
 //  do 20). Like the cars' (grip is a solver constraint), the speed has to go in through
 //  the tyre: after the game sets up the REAR tyre's joint, its longitudinal row is pinned to our
 //  drive force (exact, both limits = F); the lateral row, the front tyre, braking and reversing
-//  stay the game's. The stock linear drag (the syrup) is skipped for this bike and replaced by
+//  stay the game's. The stock linear drag is skipped for this bike and replaced by
 //  quadratic aero sized so drive = drag exactly at top_speed.
 // ---------------------------------------------------------------------------------------------
 struct Drive
@@ -124,7 +124,7 @@ static void* RearWheel(void* veh)
 
 // Before the engine's update. The game delivers the brake button, while rolling forward, in the
 // HANDBRAKE field - on a bike that is its power slide: the rear lets go, and at lcudrive's speeds it
-// spins the bike round (2026-10-24: every spin-out in the ride telemetry was braking with the stick
+// spins the bike round (in the ride telemetry every spin-out was braking with the stick
 // over). Moved to the service brake in the source block (the input path rewrites the whole block
 // every frame), it just brakes.
 static void BrakeNotSlide(void* veh, const Config& cfg)

@@ -1,13 +1,13 @@
 // =============================================================================================
 //  wanted_busted.h - busted: fade out, and only the busted player wakes up OUTSIDE the police
-//  station (2026-11-18, "busted1"). Included by wanted.h (inside namespace wd), before BustTick.
+//  station ("busted1"). Included by wanted.h (inside namespace wd), before BustTick.
 //  The decisions are busted_model.h's (pure, in the wanted harness); this file is the engine side.
 //
 //  WHY (co-op): a busted player fades out and is moved to outside the police station instead of
 //  inside it, because the trip inside forces the other player to end up there too.
 //  The old trip is FN_STATION 0x14003ACA0(_, 1, _) = the pause menu's "return to the
 //  police station" = GoToLevel(Police_Station_Lobby): a level change is the whole game's, so both
-//  players took the loading screen and landed in the lobby (Notes\32 5.3) [P].
+//  players take the loading screen and land in the lobby [P].
 //
 //  WHAT, all inside the open city, no level change - the game's own far move, as its scripts do
 //  it for ONE player at a time (train_control.sf TeleportTrain: FadeScreen, cPlayerN.Teleport +
@@ -19,7 +19,7 @@
 //        0x14066F720(ch, u16 heading, 1)   heading in 65536ths of a turn -> ch+0x218 + the rows
 //    * Character_ClearVehicle's own call [P exe bytes, CharacterAction 0x1401105D0]:
 //        ride = *(ch+0x340); ride->vt[68](ride, &{int 1, ..., qword 0 at +0x20, byte 0 at +0x28})
-//      - the same jump-off dismount heli.h has used since 2026-10 (OffPadExit, EjectFromWreck).
+//      - the same jump-off dismount heli.h uses (OffPadExit, EjectFromWreck).
 //    * LockInPlace / ForceDefault: wanted.h's (the cuffs use them already).
 //    * IsOnGround 0x14066BD20 (chute.h, jetpack.h, ptero.h).
 //  WHERE: the locator the story itself teleports Chase to when he walks out of the station in
@@ -30,7 +30,7 @@
 //  THE BLACK: lcudrive's own overlay through the 3Dmigoto bridge (IniParams 7.z player 1, 7.w
 //  player 2; ShaderFixes\busted_fade.hlsl) - with two players only the busted player's half of the
 //  screen goes black. The engine's FadeScreen is the whole screen's and wants a script context as
-//  its owner (Notes\32 5.3 [U]) - not used. What is published is a deadline, not an opacity
+//  its owner [U] - not used. What is published is a deadline, not an opacity
 //  (busted_model.h Deadline): if nothing publishes any more, the black is gone in 1.5 s by itself.
 //  Without the shader files installed the move still happens, just without the fade.
 //
@@ -235,7 +235,7 @@ static bool BoTick(float dt, const Config&)
                 Pn(), std::sqrt((o.from[0] - o.dest[0]) * (o.from[0] - o.dest[0]) + (o.from[2] - o.dest[2]) * (o.from[2] - o.dest[2])),
                 Me().st.graceT);
     }
-    else if ((act & busted::aDone) && (act & busted::aGaveUp) && o.s.gaveUp >= 3)   // (1 and 2 were said at the release)
+    else if ((act & busted::aDone) && (act & busted::aGaveUp) && o.s.gaveUp >= 3)   // (reasons 1 and 2 were logged at the release)
         Log("    wanted: %s - the move outside the station ended early (%s)\n", Pn(),
             o.s.gaveUp == 3 ? "fell through the ground too often - left to the game's own rescue" : o.s.gaveUp == 4 ? "it took too long"
             : "the player is gone");

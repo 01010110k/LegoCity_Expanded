@@ -1,9 +1,9 @@
 // =============================================================================================
-//  sprint_model.h - [sprint1] the pure part of the on-foot sprint button (Notes 93): the [sprint] config and
+//  sprint_model.h - [sprint1] the pure part of the on-foot sprint button: the [sprint] config and
 //  the per-player step that decides, each locomotion frame, whether that player sprints and how fast.
 //  No game memory here; sprint.h feeds it and acts on its answer. Tested by test\sprint_harness.cpp.
 //
-//  The engine's own sprint [P, Notes 93 section 2]: the on-foot locomotion 0x14067EF10 runs the sprint check
+//  The engine's own sprint [P]: the on-foot locomotion 0x14067EF10 runs the sprint check
 //  0x14067FB20 and, when it says yes AND the controller's sprint timer (ctrl+0x30) is <= 0, moves the
 //  character at the sprint speed (the MoveSpeedAddOn's mode-0 value, else def+0x34) with the sprint
 //  animation (anim slot 0x16). The check refills the timer (1 s) while the stick is under 0.8 and runs it

@@ -1,6 +1,6 @@
 // =============================================================================================
 //  missions.h - [missions1] story missions: which one was just completed (-> the radio's mission
-//  news) and whether one is running (-> "Missions: stock game"). Notes\68-missions.md.
+//  news) and whether one is running (-> "Missions: stock game").
 //
 //  Reads (never writes) the game's job data, the table the save game is made of [P, exe]:
 //    JobSystem*  = *(u8**)0x1417ECA08;  its data blocks at +0xE0: { entry* at +0, u32 count at +8 }

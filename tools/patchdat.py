@@ -1,5 +1,5 @@
 """
-patchdat.py - build a PATCH.DAT for LEGO City Undercover.  Written 2026-10-25 (Notes\39-world-expansion.md).
+patchdat.py - build a PATCH.DAT for LEGO City Undercover.
 
 Why it works
 ------------
@@ -192,7 +192,7 @@ def parse_index(d, io):
                 packed_size=list(struct.unpack(">%dI" % n, arrays[3])))
 
 def selftest(dat_path):
-    """Round-trip a shipped archive's index through parse_index/serialize_index; byte-exact or bust."""
+    """Round-trip a shipped archive's index through parse_index/serialize_index; the result must be byte-exact."""
     with open(dat_path, "rb") as f:
         first, ilen = struct.unpack("<iI", f.read(8))
         io = (-first) << 8 if first < 0 else first

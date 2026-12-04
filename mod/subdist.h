@@ -1,6 +1,5 @@
 // =============================================================================================
-//  subdist.h - [subdist1] named sub-districts on the mod's land, shown the way the game shows places
-//  (Notes 88).
+//  subdist.h - [subdist1] named sub-districts on the mod's land, shown the way the game shows places.
 //
 //  1. ENTRY BANNER. HUD\HUDMain.baml ships a per-player "Area/Monument Name Text" element,
 //     textAreaNameP1 / textAreaNameP2 [P the baml bytes]. The HUD binds it as widget type 1 of each
@@ -237,7 +236,7 @@ static void Tick(uint8_t* const ch[2], void* const veh[2])
     }
 }
 
-// this exe's bytes where we call / read [P LEGOLCUR_DX11.exe, the Steam build these notes are about]: another build
+// this exe's bytes where we call / read [P LEGOLCUR_DX11.exe, the Steam build]: another build
 // = no banner (the location line and the radio ids do not call the game and stay on)
 static bool ExeMatches(uintptr_t base)
 {

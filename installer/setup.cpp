@@ -1,13 +1,13 @@
-// setup.cpp - the player's installer / uninstaller (Notes\70-release.md, README.md "What Setup does").
+// setup.cpp - the player's installer / uninstaller (README.md "What Setup does").
 //
 //   Setup.exe                         the window: find the game, choose parts, Install / Update / Uninstall
 //   Setup.exe /silent [options]       no window; result in the exit code and the log
 //   Uninstall.exe (= a copy of Setup.exe in <game>\LCUMod) or Setup.exe /uninstall
 //
-// 0.1.3: release.txt "derived" lines name files built here from the player's own game files (Mods\TaxiUI\taxiui.dds,
+// release.txt "derived" lines name files built here from the player's own game files (Mods\TaxiUI\taxiui.dds,
 // lcurel.h TaxiAtlas); a failed build leaves that file out and sets its ini switch instead of failing the install.
 //
-// 0.1.3: Uninstall.exe run from <game>\LCUMod copies itself to %TEMP% and runs from there (it cannot delete its own
+// Uninstall.exe run from <game>\LCUMod copies itself to %TEMP% and runs from there (it cannot delete its own
 // file); the copy reports the exit code back through a pipe and removes LCUMod once the first process has ended.
 // /collectlogs [/zip=<file>] zips the mod's log, settings and the game's crash dumps for a bug report (the Desktop).
 //
@@ -114,7 +114,7 @@ static void MakeDirs(const std::wstring& path)   // every parent of a FILE path
 struct DatCheck { std::string name; uint64_t size; std::string indexSha, fullSha; };
 struct Component { std::string id, title; uint64_t bytes = 0; bool defaultOn = true; };
 struct FromPatch { std::string path; uint64_t off, size; std::string sha; std::string component; };
-// a file built on the player's PC from their own game files (0.1.3: Mods\TaxiUI	axiui.dds, never shipped); when the
+// a file built on the player's PC from their own game files (Mods\TaxiUI\taxiui.dds, never shipped); when the
 // build fails the install goes on without it and iniSection / iniKey = iniValue switches its feature off
 struct Derived { std::string path, component, recipe; uint64_t size = 0; std::string sha, iniSection, iniKey, iniValue; };
 struct Release {
@@ -903,7 +903,7 @@ static int DoInstall(const std::wstring& game)
     Progress(1.0);
     Log("installed " + std::to_string(m.files.size()) + " files; manifest " + U(JoinPath(game, kManifest)));
     if (g_log && !g_logFile.empty()) {
-        // the log file is open without sharing: close it for the copy (0.1.3: before, the copy silently failed), then append on
+        // the log file is open without sharing: close it for the copy (otherwise the copy fails silently), then append on
         fclose(g_log); g_log = nullptr;
         if (!CopyFileW(g_logFile.c_str(), JoinPath(game, L"LCUMod\\setup.log").c_str(), FALSE)) Log("could not copy the log to LCUMod\\setup.log (" + std::to_string(GetLastError()) + ")");
         _wfopen_s(&g_log, g_logFile.c_str(), L"ab");

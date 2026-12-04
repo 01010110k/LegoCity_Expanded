@@ -1,11 +1,9 @@
 // =============================================================================================
-//  weather_model.h - rain, fog and weather zones (2026-11-18, Notes\53): the data and every
+//  weather_model.h - rain, fog and weather zones: the data and every
 //  decision, pure - the same contract as spots_model.h: plain facts in, numbers out, so
 //  test\weather_harness.cpp runs it as is. weather.h is the engine side.
 //
-//  The goal: the east coast settlement leans a little dreary - weird abandoned Newfoundland
-//  villages mixed with Silent Hill (without the monsters) - which wants volumetric fog, and
-//  rain everywhere.
+//  Purpose: rain anywhere, and volumetric fog, heavier in the zones of the east-coast village.
 //
 //  THE WEATHER is one small struct, Mix. All zero = the game exactly as it is. It is made from
 //    - what the player set for everywhere ([weather] rain / fog; the pause menu's Weather page), and
@@ -163,7 +161,7 @@ struct Sub
     float x, z, radius, falloff;
     int   kind, zone;
 };
-// [summit1 2026-11-30] snowfall: a place and a HEIGHT band - none below ymin, full from yfull up (Notes 101)
+// [summit1] snowfall: a place and a HEIGHT band - none below ymin, full from yfull up
 struct Snow
 {
     char  name[40];
@@ -466,7 +464,7 @@ inline uint32_t NameSeed(const char* s)
 }
 
 // ---------------------------------------------------------------------------------------------
-//  "Changing" weather (2026-11-25): a weather system that makes it rain
+//  "Changing" weather: a weather system that makes it rain
 //  occasionally. Time is cut into spells of p.spell seconds; each spell draws its weather from the
 //  hash of its number and the session seed:
 //      rain   wetShare of the spells: drizzle 40 %, rain 40 %, storm 20 %, each with its own strength
@@ -499,8 +497,8 @@ inline Spell SpellRaw(int64_t k, uint32_t seed, float wetShare)
     }
     return s;
 }
-// 2026-11-25, so that it does not rain constantly: the draw above alone can open a session
-// with a storm and follow it with more rain. Two rules on top of it:
+// So that it does not rain constantly (the draw above alone can open a session with a storm and
+// follow it with more rain), two rules on top of it:
 //   - a wet spell never follows a wet spell (the second becomes a cloudy one): rain is one spell at most, then a
 //     break of at least one spell;
 //   - the spell a session STARTS in and the one after it are dry (k0 = the spell of the session's first frame), so a
@@ -639,7 +637,7 @@ struct Latch
 };
 
 // ---------------------------------------------------------------------------------------------
-//  The engine's exponential height fog (PostEffect settings, Notes\53 section 2): what the level
+//  The engine's exponential height fog (PostEffect settings): what the level
 //  has, and what we hand back.
 //      transmittance(d, h) = 2 ^ -( d * densityAtCamera * (1 - 2^(-k h)) / (k h)  +  nearDensity * min(d, nearDist) )
 //  The second term is a height-blind veil that stops growing at nearDist: OUR veil is that term,

@@ -1,5 +1,5 @@
 // =============================================================================================
-//  ragdoll_phys.h - [ragdoll] physics = 1: the pure rigid-body ragdoll (no game memory). Notes 90 section 7.
+//  ragdoll_phys.h - [ragdoll] physics = 1: the pure rigid-body ragdoll (no game memory).
 //
 //  The body is one rigid box (a minifigure's torso + head + legs as one: half extents body_width / 2,
 //  body_height / 2, body_depth / 2, mass 1) with a full 3D orientation (quaternion) and angular velocity.
@@ -357,8 +357,8 @@ inline uint8_t Post(Body& b, V pre, V post, V vP, bool groundBody, float dt, con
     const V want = pre + vP * dt;
     const V sh = want - post;                                           // > 0 along the move = the world took it off
     uint8_t hit = kHitNone;
-    // (the 11-28 build had these signs the wrong way round: "ground" when the engine took him LOWER than sent,
-    //  "ceiling" when it took him HIGHER - and then adopted that position)
+    // (signs: "ground" = the engine took him HIGHER than sent, "ceiling" = LOWER; the other way round would
+    //  adopt the wrong position)
     // A floor stops a fall; it never lifts him above where the step started (a kerb when moving: 0.3 u). Anything
     // higher is the engine moving him on its own: not a contact, never adopted (else it ratchets him up each step).
     const float mh0 = std::sqrt(vP.x * vP.x + vP.z * vP.z) * dt;
@@ -469,7 +469,7 @@ inline float CapsuleBoxGap(V feet, float height, float radius, V c, V R, V U, V 
 }
 
 // A person hit by a car starts clear of its box: the engine's capsule pinned inside the car's collision can go
-// neither up nor ahead (11-30 log: step 1 "sent up, got nothing", hit wall + ceiling). Ahead of the nose (or out of
+// neither up nor ahead (it reports wall + ceiling contacts and no upward move). Ahead of the nose (or out of
 // the nearer side for a glancing hit) by his radius + 5 cm, and 5 cm up. Returns the new feet position.
 inline V ClearOfCar(V feet, float height, float radius, V c, V R, V U, V B, float hx, float hy, float hz)
 {
@@ -486,7 +486,7 @@ inline V ClearOfCar(V feet, float height, float radius, V c, V R, V U, V B, floa
     return out;
 }
 
-// 11-30 second play: ClearOfCar's sideways move showed as a 2 u jump. The start is now at most `maxShift` (0.3 u)
+// ClearOfCar's sideways move shows as a visible jump (up to 2 u). The start is at most `maxShift` (0.3 u)
 // along the car's travel (out ahead of the bumper surface), never sideways; the car's collision is then kept off
 // him by the ghost steps (GhostStep) instead.
 inline V NudgeAlongTravel(V feet, float height, float radius, V c, V R, V U, V B, float hx, float hy, float hz, V carVel, float maxShift)
@@ -514,7 +514,7 @@ inline bool GhostStep(const Body& b, float tSince, float ghostTime, bool overlap
 
 // Our own run-over test for a fast player car: its box swept from the last frame's centre to this frame's plus one
 // frame ahead, in steps of at most 0.25 u, against a standing person (feet, height, radius). The engine's own test
-// misses people between frames at speed (11-30: only hits at 13 - 14 u/s were seen). Fills the smallest gap.
+// misses people between frames at speed (it registers hits only up to ~14 u/s). Fills the smallest gap.
 inline bool SweptHit(V feet, float height, float radius, V cPrev, V cNow, V vel, float dt, V R, V U, V B, float hx, float hy, float hz,
                      float margin, float* gapOut = nullptr)
 {

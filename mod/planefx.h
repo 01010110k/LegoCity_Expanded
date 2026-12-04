@@ -1,5 +1,5 @@
 // =============================================================================================
-//  planefx.h - the aeroplanes' sound and their wingtip trails: the engine side (planefx1, Notes\105).
+//  planefx.h - the aeroplanes' sound and their wingtip trails: the engine side (planefx1).
 //  planefx_model.h holds every decision (pure, test\planefx_harness.cpp).
 //
 //  IN     airplane.h's Post -> pfxm::Put (one struct per flown plane and frame; nothing else of the flying
@@ -10,7 +10,7 @@
 //         one-shots (touchdown chirp, gear whirr + clunk). The sounds are synthesized here at start
 //         (pfxm::Loop* / Shot*); with [planefx] samples = 1 a clip is replaced by the game's own sample when
 //         tools\install_planefx.py --samples has put it in <game>\Mods\PlaneFx\ (plain 16-bit mono .wav files
-//         stored as they are in the player's GAME.DAT [P: Notes\105 section 2]).
+//         stored as they are in the player's GAME.DAT [P]).
 //         Quiet when the world stops: no plane frame for 250 ms (pause menu, map, loading, getting out), the
 //         game's paused byte, a cutscene (rd::g_hold); x the game's own Volume option (rd::g_vol1000).
 //  TRAILS IniParams 27 .. 98 (pfxm::Block): four strands of 16 world points + this frame's view-projection

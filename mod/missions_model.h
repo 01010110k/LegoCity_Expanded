@@ -1,6 +1,6 @@
 // =============================================================================================
 //  missions_model.h - [missions1] the story-mission detector, the "Missions: stock game" gate and
-//  the mission-news queue (pure: no Windows, no game memory). Notes\68-missions.md.
+//  the mission-news queue (pure: no Windows, no game memory).
 //  Tested by test\missions_harness.cpp; driven by missions.h (game thread) and radio.h (radio thread).
 //
 //  1. Detector. The game keeps the story's place in two job values (lcu.jobdatamap):

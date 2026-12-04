@@ -1,5 +1,5 @@
 // =============================================================================================
-//  radio_library.h - the listener's music files for the radio's library mode (spec v1 section 7.1).
+//  radio_library.h - the listener's music files for the radio's library mode.
 //  One background thread (created on the first job, background CPU / disk priority, COM
 //  multithreaded) walks the music folders, reads each file's tags with Windows' own property
 //  handlers (or the 128-byte ID3v1 tag), keeps what it learned in a cache beside the DLL, sorts

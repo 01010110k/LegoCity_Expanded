@@ -21,7 +21,7 @@
 //              there after 10 s -> the population manager's own removal; after 30 s -> given up
 //              (ours no longer; nothing new on this stand for 10 min)
 //    any       the weak ref died (the game removed it) -> idle
-//  The one rule everything else bends to: a T-Rex is NEVER removed while a player rides it or
+//  Invariant: a T-Rex is NEVER removed while a player rides it or
 //  stands within `keep` of it (the game's kill first kills, type 3, the character its ch+0xD00
 //  names [P 0x14079AD2D..0x14079AD76] - the rider [I]) - Remove() is only reached through
 //  TryRemove / Release, and the harness fuzzes that.
@@ -204,7 +204,7 @@ template <class W> inline void Release(W& w, Mem& m, const Params& p, const Fact
 // ---------------------------------------------------------------------------------------------
 //  The stands: the first at ([dino] x, y, z), each further one `stepX, stepZ` on from the last.
 //  The defaults (183, 1.64, 324) and (189, 1.64, 323) are the open apron south-west of the dock
-//  basin [P: planes2_work\spotcheck.py over the cells' KdTerrain at 0.25 u: y 1.637 everywhere
+//  basin [P: the cells' KdTerrain sampled at 0.25 u: y 1.637 everywhere
 //  inside 3.6 u of both (4 samples of the second fall off the basin's edge 3.4 u away), 5.1 u or
 //  more to every render obstacle, 4.9 u to the nearest prop, 8.3 u to the nearest static plane's
 //  centre]; 12.5 u or more from the three default plane stands of airport_model.h, 13.5 u from
@@ -242,7 +242,7 @@ inline bool StandsOk(int n, const float base[3], float stepX, float stepZ, float
 }
 
 // ---------------------------------------------------------------------------------------------
-//  Groups (2026-11-15, the cut-content pass): the stands come in kGroups groups, each with its own
+//  Groups: the stands come in kGroups groups, each with its own
 //  creature, place and heading - group 0 is [dino] model / count / x.. (the T-Rex, unchanged), group 1
 //  is [dino] model2 / count2 / x2.. (the Pteranodon on Port Atlas's lookout). Slot s is stand
 //  SlotStand(s) of group SlotGroup(s); every rule above runs per slot, and the cross-stand checks

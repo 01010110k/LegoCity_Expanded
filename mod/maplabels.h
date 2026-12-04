@@ -1,5 +1,5 @@
 // =============================================================================================
-//  maplabels.h - [labels1] the new places on the city map (Notes 59 section 6).
+//  maplabels.h - [labels1] the new places on the city map.
 //
 //  1. PINS. PATCH.DAT appends PINDATA records (pinName LCUM_*, startEnabled TRUE) to mappins.txt.
 //     The game builds a start-enabled pin through the Generic LocatorPinInterface [P: 0x140233EF0

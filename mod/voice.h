@@ -1,8 +1,8 @@
 // =============================================================================================
-//  voice.h - the cut voice lines, played through the game's own dialogue system (Notes\46 §4).
+//  voice.h - the cut voice lines, played through the game's own dialogue system.
 //  voice_model.h decides which line and when; this file watches the players and plays the line.
 //
-//  How the game plays a conversation (read 2026-11-15, LC_Conversations at [0x1417EC8C0]) [P]:
+//  How the game plays a conversation (LC_Conversations at [0x1417EC8C0]) [P]:
 //    LoadConversationManifest  0x140108420 -> 0x1400C56A0(dlg, owner, name, 1): queues the async job
 //      "LC_Conversations::DoLoadConversationManifest" 0x1400C3150, which ALWAYS reads
 //      stuff\Conversations\flow\<name>.txt (no per-level list: any manifest, any level) and loads
@@ -24,7 +24,7 @@
 //                  4 s of being in the water, while deadly_deep_water (0x141C9D708) > 0 [I: which of
 //                  the two the shark is]; the line once he's back on his feet.
 //    a call-in   - the DropPoint context (id at 0x140FEECAC, registered 0x14002B1B1; the vehicle drop
-//                  menu's own context, Notes\41 §2) [P register, I that entering it = using one].
+//                  menu's own context) [P register, I that entering it = using one].
 //    a call      - 0x14183F768, "missed video call" (PlayerMissedVideoCall 0x140256100 reads it; set by
 //                  0x140249D20 6 HUD frames after 0x14183F760, which 0x140248770 sets when the ring
 //                  counters reach 3) [P code, I meaning].

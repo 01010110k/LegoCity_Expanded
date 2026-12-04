@@ -36,7 +36,7 @@ static void Init()
     }
 }
 
-// Two players (2026-11-11). Each player context polls its own XInput port:
+// Two players. Each player context polls its own XInput port:
 //   [coop] pad_p1 / pad_p2 = a port 0..3, "none", or auto. Auto: with two or more controllers, player 1 has
 //   the lowest port and player 2 the next; with exactly ONE controller it is player 2's while player 2 is in
 //   the game (player 1 on the keyboard), otherwise player 1's.
@@ -57,10 +57,10 @@ static void Scan()
     InterlockedExchange(&g_connected, m);
 }
 
-// [padfix 2026-11-27] The game hands out its controller ports in the order the pads join, not by XInput index: its
+// [padfix] The game hands out its controller ports in the order the pads join, not by XInput index: its
 // table (exe+0x1A97FA0, 4 x 0x0C: +0 int device = the XInput index, +4 u8 enabled) is what decides whose pad is
-// whose. Seen in co-op: port 0 (player 1) = device 1, port 1 (player 2) = device 0 - the old lowest-port-first guess
-// then read each player's aircraft controls from the OTHER player's pad. Auto now follows the game's table whenever
+// whose. Seen in co-op: port 0 (player 1) = device 1, port 1 (player 2) = device 0 - a lowest-port-first assignment
+// would read each player's aircraft controls from the OTHER player's pad. Auto follows the game's table whenever
 // it has any enabled port; a player without one is on the keyboard.
 static uintptr_t g_gamePorts = 0;          // absolute address of the game's port table (lcudrive.cpp sets it)
 static int GamePort(int player, bool& any)

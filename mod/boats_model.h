@@ -1,8 +1,8 @@
 // =============================================================================================
-//  boats_model.h - [boats2] the traffic boats: no more processions (2026-11-19, Notes 56 section 8).
+//  boats_model.h - [boats2] the traffic boats: no more processions.
 //  Pure (no engine calls): the decisions boats.h makes, so test\boats_harness.cpp can run them.
 //
-//  Why boats line up (Notes 56 section 8, proven from the exe bytes and the boat map):
+//  Why boats line up (proven from the exe bytes and the boat map):
 //    * the population manager places EVERY traffic vehicle with one routine (0x140702420): it takes the
 //      lanes within 96 u of the camera (24 u for cars), draws two random points on each lane, keeps the
 //      points 20..80 u from the camera that are at least `gap` from every other vehicle, and picks one;
@@ -25,7 +25,7 @@
 //       else on the water (it may come back to the same lane, but not into the file: (1)).
 //    3. cap: at most `cap` traffic boats within `cap_radius` u of the players; the farthest that may go,
 //       goes (same rules), one every `gap_s`.
-//  [I] until played: that a faded traffic boat frees its traffic slot as a culled one does (the wanted
+//  [I] (not verified in play): that a faded traffic boat frees its traffic slot as a culled one does (the wanted
 //  mode's FadeOutCar does it to traffic police cars); that each boat's speed is drawn in MinSpeed..MaxSpeed.
 // =============================================================================================
 #pragma once

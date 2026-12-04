@@ -1,6 +1,5 @@
 // =============================================================================================
-//  ptero_model.h - the Pteranodon's flight (2026-11-15: the Pteranodon upgraded to
-//  really fly, the way such a creature would). ptero.h is the engine side; this file is pure - plain
+//  ptero_model.h - the Pteranodon's flight. ptero.h is the engine side; this file is pure - plain
 //  facts in, a velocity and an attitude out - so test\ptero_harness.cpp runs it as is.
 //
 //  A big gliding creature, not a helicopter. Its state is an airspeed V along a flight path angle
@@ -449,7 +448,7 @@ inline void Rows(float heading, float pitch, float roll, float x[3], float yv[3]
 // The game's heading from its rows (atan2(-Z.x, -Z.z), as the turn code 0x14049F033 reads it).
 inline float HeadingOf(const float z[3]) { return std::atan2(-z[0], -z[2]); }
 
-// ---- animations (2026-11-15 evening, Notes\46 §4.5) ------------------------------------------
+// ---- animations ------------------------------------------
 // What should be playing. The creature's own set has two actions: "fly" (the wingbeat loop) and
 // "glide" (wings spread); the rider's (Ability_Ride_Pteranodon) has Ride_Pteranodon_Fly (one action,
 // three anims: _LEFT, centre, _RIGHT) and Ride_Pteranodon_Idle. In the air the creature beats its
@@ -471,11 +470,10 @@ inline AnimPick PickAnims(const State& s, bool ridden, float groundSpeed)
     return a;
 }
 
-// Asking the game for an action without fighting it. The game sets a character's action itself
+// Asking the game for an action without overriding it. The game sets a character's action itself
 // (its contexts, its rider pick); we ask only when what plays is not what we want, at most every
 // 0.25 s, and if the game takes it back three times in a row within a second of each ask, we stop
-// asking for that anim for the rest of the ride (the caller logs it once: the game wants something
-// else, and that is a finding, not a fight). Per anim kind (1..7), so a flap's on/off does not
+// asking for that anim for the rest of the ride (the caller logs it once). Per anim kind (1..7), so a flap's on/off does not
 // reset the give-up.
 struct Nudger
 {

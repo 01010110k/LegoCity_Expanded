@@ -1,5 +1,5 @@
 // =============================================================================================
-//  rain3.h - the depth rain's camera, and a look at the engine's own rain stage (rain3, Notes\78).
+//  rain3.h - the depth rain's camera, and a look at the engine's own rain stage (rain3).
 //
 //  1. THE CAMERA for the depth rain in the 13 main-filter scene passes (Tools\Patch-Rain3.ps1, the LCUR3
 //     block). The shader marches the view ray through a world grid of falling streaks, so it needs the
@@ -165,7 +165,7 @@ static void AfterEvalImpl(void* view, uint8_t* s, const Config& cfg, bool on)
     // split screen: every player view is the whole screen (gfx2.h logs 100 %), so the main filter may run once per view - the
     // lighter look (no mid grid) keeps the cost of two views near that of one
     out[7] = static_cast<float>(players > 1 && look == 1 ? 2 : look);
-    // [rain3b] the user's drop size and density, 0.25 .. 3 each, packed into 20.w (exact in a float)
+    // [rain3b] the configured drop size and density, 0.25 .. 3 each, packed into 20.w (exact in a float)
     out[11] = std::floor(cfg.weather_rain_drop_size * 100.0f + 0.5f) * 1000.0f + std::floor(cfg.weather_rain_density * 100.0f + 0.5f);
     // [summit1] snowfall where a snow line says (at the camera): 0..15 in the millions of 20.w (<= 15,300,300: exact)
     const float snow = camOk ? wxm::SnowAt(cfg.weather_data, cp[0], cp[1], cp[2]) : 0.0f;

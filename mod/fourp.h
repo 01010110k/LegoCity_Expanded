@@ -1,6 +1,6 @@
 // =============================================================================================
-//  fourp.h - [four1] the four-player probe, stage M0 (Notes 55 section 7, Notes 75). Read only, except the
-//  one optional data write of the port test. The decisions are in fourp_model.h (test\fourp_harness.cpp).
+//  fourp.h - [four1] the four-player probe. Read only, except the
+//  one optional data write of the port test. The decisions are in fourp_model.h (unit-tested).
 //
 //  fp4::Tick(now) runs on the game thread at the end of every world update. It builds a signature of the
 //  multi-player state and, when that changes (fp4m::Watch), logs one full dump ("4p dump ..." lines):
@@ -75,20 +75,20 @@
 //  the divider hook draws the shared target's material (side 0's) over the bottom-right quarter. Off = the view
 //  unregistered (SetRenderView(index, null)) and the slot cleared; the objects are kept.
 //
-//  The guest test ([fourp] guest_test = 1; stage M3 step 1). [P] SetPlayerSlot(slot, ch, notify) 0x14067AB40: frees
+//  The guest test ([fourp] guest_test = 1). [P] SetPlayerSlot(slot, ch, notify) 0x14067AB40: frees
 //  the character's old slot and the new one (0x140678B40 on g_players), writes ch+0x3E3 and refreshes its controller
 //  (0x14066C1D0: controller.SetPad(slot if human), SetPad 0x140692C50 takes pads 0..3); notify 1 sends an event (not
 //  used here). SetHuman(ch, human, notify) 0x1407E6F90 -> 0x14067AC20 writes ch+0x3E1 and swaps the player / AI
 //  components; its follow-up loops only over the player count (2), so a slot-2 guest stays out of the two-player
 //  arrays. Spawned with CreateAICharacter's core 0x1406FE180 as the spots / dino code does (Player.ChaseMcCain,
 //  class 0, else Pedestrian.MaleA), watched through a game target (wd::Watch); never removed by the mod (Ctrl+Alt+8
-//  toggles human <-> AI) - removing and respawning crashed in the script interpreter 2026-11-27 03:00.
+//  toggles human <-> AI): removing and respawning it crashes in the script interpreter.
 //  Ctrl+Alt+8: spawn -> human at slot 2 -> back to AI -> human ... [U] what a human at slot 2 touches (the per-player
 //  0x1100 block exists only for slots 0 / 1, the HUD and split arrays are 2 wide) - this test is how it shows.
 //
 //  Any exception latches g_fault: the probe stops for the session (the port value stays as it is).
 //  Needs (lcudrive.cpp, before it): Log, g_base, PtrOk, eng::kImageSize, pad.h (g_getState, g_connected), hooks.h (CallPatch, ApplyPatch),
-//  and for the guest test wanted.h (wd::), dino.h (dn::, dnm::), airport.h (ap::PlayerPos), viewdist.h (vd::g_poi: cut 32).
+//  and for the guest test wanted.h (wd::), dino.h (dn::, dnm::), airport.h (ap::PlayerPos), viewdist.h (vd::g_poi).
 // =============================================================================================
 #pragma once
 #include <limits>
@@ -161,12 +161,12 @@ static const uintptr_t FN_SETSLOT = 0x67AB40, FN_SETHUMAN = 0x7E6F90;
 //     get one (0x14068EDC7 `cmp esi, 2 ; jge`); the guest gets a zeroed 0x1100 block of the mod's (engine allocator),
 //     taken away again when it goes back to AI
 //   0x14066FCA0(ch, 0x1407E4040(ch)): ch+0x942 = the max hit points (a player's 4 / 6; see the hearts note below)
-// [P, cut 15 dumps + code] The per-player input objects are an array at *0x141C7B250, stride 0x88 (+0x00 source pad,
+// [P, memory dumps + code] The per-player input objects are an array at *0x141C7B250, stride 0x88 (+0x00 source pad,
 // +0x0C / +0x10 buttons, +0x18.. direction bits); 0x1407D3F50(ctx, slot) fills one from its pad - only if slot < the
 // party count *0x141C7CC30 (party spawner 0x14068ED88 / respawn 0x140891BA6 count it up), else "mode 1" = no input;
 // its only caller 0x1407D2A30 loops slot < the player count (2) and stores each result in a 2-entry array in its own
-// stack home area (rsp+0xC8), so the loop cannot be widened. The guest's object (slot 2) was never filled: it ran
-// (the controller's own stick read) but had no buttons. The call at 0x1407D2A65 is re-targeted: after the game's call
+// stack home area (rsp+0xC8), so the loop cannot be widened. Left alone, the guest's object (slot 2) is never filled:
+// the controller reads its own stick but gets no buttons. The call at 0x1407D2A65 is re-targeted: after the game's call
 // for the last slot, the guest's slot is filled too, with the party count raised to 3 for that one call.
 static const uintptr_t SITE_INPUTSLOT = 0x7D2A65, FN_INPUTSLOT = 0x7D3F50, RVA_PARTYCOUNT = 0x1C7CC30;
 static const uint8_t kInputSlot[10] = { 0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C, 0x24, 0x10 };
@@ -257,7 +257,7 @@ static void StallBeat()   // from the guest tick (game thread)
 }
 static const uintptr_t RVA_MASK_LB = 0x1174CE8, RVA_MASK_RB = 0x1174CF4;   // the game's bumper mask words
 static const uintptr_t RVA_MASK_L3 = 0x1174CF0, RVA_MASK_R3 = 0x1174CFC;   // and stick-click mask words
-// START / BACK (Notes 75 section 42): [P] 0x141174CB0 = 0x20 opens the pause (0x1407D3777, framework pads of slots 0 / 1
+// START / BACK: [P] 0x141174CB0 = 0x20 opens the pause (0x1407D3777, framework pads of slots 0 / 1
 // only), 0x141174CE4 = 0x10 the map (the HUD's per-player update, 2 objects). A guest's START / BACK reach nothing; they
 // are taken out (a guard for any later reader) and a guest's START press is handed to player 1's pad for that frame, so
 // any player can pause (the menu stays player 1's, owner 0).
@@ -311,13 +311,13 @@ static bool s_heartsOn = false;             // [fourp] guest_hearts and the four
 // collect callback 0x1409A9CC0 -> 0x1407FF570): one shared total. The HUD row shows it.
 static const uintptr_t RVA_STUDBANK = 0x1C7E640;
 // [P] 0x1400D0210(slot) checks `cmp ebx, 2 ; ja` (0x1400D0219) and then reads a two-entry array at +0xD8 of a level
-// component (0x14003B9C0), so slot 2 reads the next field and dereferences it (crash 02:51:34, c0000005 at
-// 0x1400D025B, 11 callers). With the guest test on, the bound becomes 1: slot 2 takes the function's own "none" path.
+// component (0x14003B9C0), so slot 2 reads the next field and dereferences it (access violation c0000005 at
+// 0x1400D025B; 11 callers). With the guest test on, the bound becomes 1: slot 2 takes the function's own "none" path.
 static const uintptr_t SITE_SLOTBOUND = 0xD0219;
 static const uint8_t kSlotBoundStock[3] = { 0x83, 0xFB, 0x02 }, kSlotBoundPatched[3] = { 0x83, 0xFB, 0x01 };
 static bool s_slotBoundPatched = false;
 // [P] The HUD manager (0x140241DD0(*0x1417EBC90)) keeps the two player HUDs at +0x1770[2]; three places read it with
-// the character's slot and no bound (0x14007D7C6, 0x14019C4EE, 0x140279826 - Notes 55's HUD sites; index 2 would read
+// the character's slot and no bound (0x14007D7C6, 0x14019C4EE, 0x140279826; index 2 would read
 // the field at +0x1780 and 0x14007D7FE dereferences +0x1138 of it). Each `movsx r64, byte [base + 0x3E3]` (8 bytes)
 // becomes `call stub ; nop3`; the stub = pushfq ; the original instruction ; cmp r64, 1 ; jle +2 ; xor r32, r32 ;
 // popfq ; ret - slot 2.. reads as 0 (the guest shares player 1's HUD), the flags the next instruction tests
@@ -389,11 +389,11 @@ static void WriteLMask(uint8_t* view, int quarter)
     for (int i = 0; i < fp4m::kLMaskPoints; ++i) { p[4 * i] = pts[i][0]; p[4 * i + 1] = pts[i][1]; p[4 * i + 2] = 0.0f; p[4 * i + 3] = 1.0f; }
     *reinterpret_cast<int32_t*>(view + RV_MASKN) = fp4m::kLMaskPoints;
 }
-// cut 32: the three-player layout's routes ([fourp] layout_route) and the inset's size ([fourp] p3_size, percent)
-static int s_route = 1;                      // 1 = player 3 through the shared split target (mode kG2Shared); 0 = the default-target route of cut 24
+// the three-player layout's routes ([fourp] layout_route) and the inset's size ([fourp] p3_size, percent)
+static int s_route = 1;                      // 1 = player 3 through the shared split target (mode kG2Shared); 0 = the default-target route
 static float s_p3Size = fp4m::kInsetDefault;
-// cut 33: [fourp] layout3_mode: 1 = "left1_right2" (the split forced vertical: player 1 the left half; player 2 the top-right
-// quarter; player 3 the bottom-right quarter), 0 = the inset of cut 32 (stock horizontal split + a p3_size inset)
+// [fourp] layout3_mode: 1 = "left1_right2" (the split forced vertical: player 1 the left half; player 2 the top-right
+// quarter; player 3 the bottom-right quarter), 0 = the inset (stock horizontal split + a p3_size inset)
 static int s_layoutKind = 1;
 static bool s_restage = true;                // [fourp] p2_restage: player 2's world stages run with the mod's level view (its quarter window)
 static uint8_t* s_restagedView = nullptr;    // the render view whose stages 0 / 2 / 5 / 6 / 7 carry the mod's level view
@@ -468,7 +468,7 @@ struct Guest
     uint8_t* block = nullptr;               // the mod's per-player block (kept for the session)
     int redirs = 0;                         // times the controller had to be pointed at its slot's input entry
     int32_t disguise = 7;                   // its disguise category (0..7, 7 = the base outfit) for LB / RB
-    double farAt = 0, leashAt = 0;          // cut 32: the last "far from players 1 / 2" line; the last leash pull
+    double farAt = 0, leashAt = 0;          // the last "far from players 1 / 2" line; the last leash pull
     int farLines = 0, leashPulls = 0;
     int hp = 0, hpMax = 0;                  // its hearts as last read while a player (0 / 0 otherwise; the HUD row)
     int hpWas = -1;                         // the last tick's hearts (-1 = not tracked yet), for the log
@@ -853,7 +853,7 @@ static void Layout3(double now, uint8_t* mgr)
         s_g2Follow = (f & 1) ? 0 : 1; s_quadOn = false;
         if (s_route == 1)
         {
-            // [P, the 2026-11-28 shots] player 2's view never showed its quarter rects (it is full width in every stock
+            // [P, screenshots] player 2's view never showed its quarter rects (it is full width in every stock
             // frame), and a view on the default target takes the whole back buffer with it: player 2 keeps the stock
             // bottom half, player 3 is an inset drawn from the shared split target in the divider hook
             s_g2.mode = fp4m::kG2Shared;
@@ -914,7 +914,7 @@ static void HudPublish(uintptr_t base)
         fp4m::HudFrame(s_hud, s_layoutN, s_g2Follow, hidden, f[0], v);
         f[88] = v[0]; f[89] = v[1]; f[90] = v[2]; f[91] = v[3];       // 22.xyzw
         f[92] = v[4]; f[93] = v[5];                                    // 23.xy (23.z is the ini's, 23.w the sentinel)
-        // the hearts / studs row (26.xyz; 26.w = its own sentinel: an overlay from before cut 30 has no slot 26)
+        // the hearts / studs row (26.xyz; 26.w = its own sentinel: an older overlay has no slot 26)
         if (f[107] != fp4m::kHudSentinel2)
         {
             if (!s_hud2SaidNo) { s_hud2SaidNo = true; Log(">>> 4p hud: IniParams 26.w is not the sentinel - the overlay has no hearts / studs row (older than cut 30)\n"); }
@@ -1266,7 +1266,7 @@ static void Game2Test(double now, uint8_t* mgr, WORD pad3)
             if (!Q(reinterpret_cast<uint64_t>(A(RVA_VIEWS)) + 8 * i)) { s_g2Index = i; break; }
         if (s_g2Index < 0) { Log("!!! 4p game2: no free render-view index - test off\n"); s_g2.on = false; return; }
         // the view's light list: lights are submitted to every registered view and only emptied while it is drawn, so
-        // entries left from an earlier registration may point at freed lights (the 02:39 crash in the light pass
+        // entries left from an earlier registration may point at freed lights (a crash in the light pass
         // 0x140329130): count +0x2CE4 and the 128 entries from +0x1CC8 are cleared first
         *reinterpret_cast<int32_t*>(s_g2View + RV_LIGHTCOUNT) = 0;
         std::memset(s_g2View + RV_LIGHTS, 0, 128 * 8);
@@ -1335,7 +1335,7 @@ static void Game2Test(double now, uint8_t* mgr, WORD pad3)
     InterlockedExchange(&s_g2Mode, s_g2.mode);
 }
 
-// ---- cut 31: the three- / four-player layout owned at draw time (Notes 75, cut 31) ----------------------------
+// ---- the three- / four-player layout owned at draw time ----------------------------
 // [P] 0x140328DA0 (start of every frame, all 17 render views) puts each view back to rects (0, 0, 1, 1), not Begun
 // (+0x144 = 0), clear flags 0 (+0x111C) and the default target; the split manager's update 0x140646820 then Begins the
 // two player views and, after them, the extra list (our level views: player 2 again with the quarter rects, GAME_2,
@@ -1408,10 +1408,10 @@ static void OwnFrame()
     if (s_lv && s_view.mode != 0 && Q(extra) == reinterpret_cast<uint64_t>(s_lv))
         if (uint8_t* v = ViewAt(R<int>(reinterpret_cast<uint64_t>(s_lv) + LV_VIEW, -1)))
         {
-            // cut 33: the freshest camera of player 2 (the tick's copy is one update old), then the Begin check, then
+            // the freshest camera of player 2 (the tick's copy is one update old), then the Begin check, then
             // the view's world stages get the mod's level view as their context - [I] the stage context is what the
             // world is drawn for (GAME_2's window comes out right, and it is the only view whose context is ours;
-            // player 2's second Begin alone never changed its picture, section 46). The HUD stage (8) stays the game's.
+            // player 2's second Begin alone does not change its picture). The HUD stage (8) stays the game's.
             const uint64_t dyn1 = Q(reinterpret_cast<uint64_t>(mgr) + SM_DYN + 8);
             if (dyn1 && s_restage && s_layoutN == 3 && s_route == 1 && s_layoutKind == 1)
             {
@@ -1451,7 +1451,7 @@ static void OwnFrame()
         }
     }
 }
-// ---- cut 32: what every drawn frame carries, for the first seconds after a guest joins ------------------------
+// ---- what every drawn frame carries, for the first seconds after a guest joins ------------------------
 // [P] the draw 0x14032D1A0 only RECORDS (per view 0x14032C420: "RenderPipe / MAIN3D" .. "RenderPipe - HUD" segments);
 // the end of the frame (0x1403833F0 -> 0x1403870B0) copies each view into a snapshot (0x140385780: target +0x3100,
 // clear +0x111C ..) and the render thread's pass 0x140387D30 plays the views back in index order (0x140388100), binding
@@ -1482,8 +1482,8 @@ static void TraceFrame()
         if (!v || R<int>(v + RV_FLAG, -1) != 0) continue;
         if (!R<uint8_t>(v + RV_ON)) { w += std::snprintf(sig + w, sizeof(sig) - w, "%d- ", i); continue; }
         float r[8];
-        for (int k = 0; k < 8; ++k)                                                          // to two decimals, no "-0.00" (cut 33:
-        {                                                                                    //  -0.001 and 0.001 made two signatures)
+        for (int k = 0; k < 8; ++k)                                                          // to two decimals, no "-0.00" (else
+        {                                                                                    //  -0.001 and 0.001 make two signatures)
             const float f = R<float>(v + RV_RECT1 + 4 * k, -9.0f);
             r[k] = (f == f && f > -1000.0f && f < 1000.0f) ? static_cast<float>(static_cast<int>(f * 100.0f + (f < 0 ? -0.5f : 0.5f))) / 100.0f + 0.0f : -9.0f;
         }
@@ -1557,7 +1557,7 @@ static void OwnTick(double now, uint8_t* mgr)
 {
     if (!s_ownOn) return;
     TraceTick(now);
-    // cut 33: the layout is over (or the quarter is off): player 2's stages get the game's own level view back
+    // the layout is over (or the quarter is off): player 2's stages get the game's own level view back
     if (s_restagedView && (s_layoutN != 3 || s_view.mode == 0 || !mgr))
     {
         typedef void (__fastcall* SetStageFn)(void*, int, void*, void*);
@@ -1640,7 +1640,7 @@ static int __fastcall Hook_InputSlot(void* ctx, int slot)
     if (!want || slot != players - 1 || players != 2) return r;
     const bool trace = s_inputLogs < 20 && GetTickCount64() - s_inputLogAt >= 2000;
     // only from a live pad: a framework pad keeps its last snapshot when its port has no device (0x1402E8460 refreshes
-    // a pad from its port's device), and a stale snapshot fed player 3 a constant A + X with no stick (03:4x)
+    // a pad from its port's device), and a stale snapshot fed player 3 a constant A + X with no stick
     const uint8_t* ports = reinterpret_cast<const uint8_t*>(g_base + RVA_PORTS);
     volatile int* party = reinterpret_cast<volatile int*>(g_base + RVA_PARTYCOUNT);
     const int keep = *party;
@@ -1676,7 +1676,7 @@ static int __fastcall Hook_InputSlot(void* ctx, int slot)
             const int m = fn(ctx, s);
             *party = keep;
             if (m == 0 && obj) { std::memcpy(obj, save, sizeof(save)); InterlockedIncrement(&s_inputRestores); }
-            // LB / RB never reach a guest: RB opened player 1's character wheel for player 3 and the game hung (04:00)
+            // LB / RB never reach a guest: RB opened player 1's character wheel for player 3 and the game hung
             if (obj && strip && fp4m::StripButtons(reinterpret_cast<uint32_t*>(obj + 0x0C), strip))
                 InterlockedIncrement(&s_p3Stripped);
             if (trace)
@@ -1702,7 +1702,7 @@ static int __fastcall Hook_InputSlot(void* ctx, int slot)
     return r;
 }
 
-// ---- players 3 / 4 and the 2-wide per-player code: skip guards (Notes 75 section 39) ----------------------------
+// ---- players 3 / 4 and the 2-wide per-player code: skip guards ----------------------------
 // [P, static audit] code that indexes 2-entry per-player arrays by a character's slot byte (+0x3E3) with no bound:
 // the sat-nav (route records; slot 2 reads a word as a pointer), the switch HUD meters (levers / cranks: slot 2 lands on
 // another type's object and makes a virtual call), the camera records (byte writes out of range), the disguise picker
@@ -1815,7 +1815,7 @@ static void ApplyGuestGuards()
 // ---- players 3 / 4 switch disguises (LB / RB) ------------------------------------------------------------------
 // [P, static] LegoCityMechToggling (*0x1417EBFA8) binds ToggleNext / ToggleLast to LB / RB and calls its toggle
 // 0x140783C70(this, ch, dir, 1) from 0x14078446A (LB, dir 0) and 0x14078449B (RB, dir 1); its picker 0x1400C9480
-// (vtable +0x158) never ends for a character at slot >= 2 (the 04:00 hang). Both calls come here: slots 0 / 1 as stock;
+// (vtable +0x158) never ends for a character at slot >= 2 (the game hangs). Both calls come here: slots 0 / 1 as stock;
 // a guest's toggle - only with [fourp] guest_disguise = 1 - runs the stock code with the guest's slot byte at 0 for the
 // call (player 1's outfit list), the guest's own category in player 1's current-disguise word (*0x1417EBE20 + 0x140),
 // the after-change callback (*0x141C7D0D0: player 1's HUD portrait) held off; player 1's values are put back after.
@@ -1847,8 +1847,8 @@ static void __fastcall Hook_Toggle(void* self, uint8_t* ch, int dir, uint8_t fla
     __except (EXCEPTION_EXECUTE_HANDLER) { InterlockedIncrement(&s_toggleFaults); }
     if (G->ch == ch && wd::StillThere(G->watch)) ch[CH_SLOT] = static_cast<uint8_t>(slot);
     // the pick: [P] the swap's character-changed handler 0x1400492B0 moves it from the toggler's word into the manager's
-    // current-category word and puts the toggler's word back to 8 - until cut 32 only the toggler's word was read, so
-    // the guest's category never left 7 and LB / RB could only reach 6 and 0
+    // current-category word and puts the toggler's word back to 8. Reading only the toggler's word would leave
+    // the guest's category at 7, and LB / RB would reach only 6 and 0
     const int pick = fp4m::DisguisePick(G->disguise, *p1Tog, *p1Cur);
     if (pick >= 0) { if (pick != G->disguise) InterlockedIncrement(&s_togglePicked); G->disguise = pick; }
     *p1Cur = keepCur; *p1Tog = keepTog; *cb = keepCb;
@@ -1874,15 +1874,15 @@ static void GuestCamWrite(Guest& G, int gi, uint8_t* lvCam)
     G.cam.at = now;
     const float t[3] = { R<float>(reinterpret_cast<uint64_t>(G.ch) + 0xA8, 0.f), R<float>(reinterpret_cast<uint64_t>(G.ch) + 0xAC, 0.f), R<float>(reinterpret_cast<uint64_t>(G.ch) + 0xB0, 0.f) };
     if (!IsFin(t[0]) || !IsFin(t[1]) || !IsFin(t[2])) return;
-    if (s_camFollow) fp4m::OrbitFollow(G.cam, t, dt, sx != 0.0f || sy != 0.0f);      // cut 33: swings round behind a moving guest
+    if (s_camFollow) fp4m::OrbitFollow(G.cam, t, dt, sx != 0.0f || sy != 0.0f);      // swings round behind a moving guest
     float rows[4][4];
     fp4m::OrbitMatrix(G.cam, t, rows);
     for (int i = 0; i < 4; ++i) for (int k = 0; k < 4; ++k) m[4 * i + k] = rows[i][k];
     kbm::GuestCam(slot, m, t);                   // [kbm1] the camera cycle for players 3 / 4 (slot 2 / 3 = player index)
 }
 
-// ---- cut 32: the world round players 3 / 4 -------------------------------------------------------------------
-// [P, Notes 77 / viewdist.h] the streaming manager wants cells only round its points of interest - the game's own are
+// ---- the world round players 3 / 4 -------------------------------------------------------------------
+// [P, viewdist.h] the streaming manager wants cells only round its points of interest - the game's own are
 // players 1 / 2 - so a guest that walks 30 - 60 u away from both stands on cells that are not loaded: no ground (it
 // walks on at its last height, cannot jump: no ground contact [I]) and no colliders. With [fourp] guest_streaming = 1
 // each guest that is a player is handed to viewdist.h's ring hook as one more point (not when it stands within
@@ -2127,8 +2127,8 @@ static void GuestRun(double now, int gi, bool press)
             R<int8_t>(g + CH_SLOT, -99), R<uint8_t>(g + CH_HUMAN), FwPadIndex(gc ? Q(gc + CTRL_PAD) : 0),
             static_cast<unsigned long long>(gb), R<uint32_t>(gb + 0xC), R<float>(g + 0xA8), R<float>(g + 0xAC), R<float>(g + 0xB0));
     }
-    // [P, cut 13 dump] a human's input object [ctrl+0x18] (what the character logic reads through 0x14066A300) holds its
-    // source pad at +0x00 and a 1 at byte +0x30. [P, cut 18 trace] the copier fills array entry *0x141C7B250 + slot *
+    // [P, memory dump] a human's input object [ctrl+0x18] (what the character logic reads through 0x14066A300) holds its
+    // source pad at +0x00 and a 1 at byte +0x30. [P, trace] the copier fills array entry *0x141C7B250 + slot *
     // 0x88: the guest's controller is pointed at its slot's entry (its own kept for going back to AI), and that entry gets
     // the pad link - so the copier's buttons and the controller's stick land in the object the character reads.
     if (G.step == fp4m::kGuestHuman && G.ch)
@@ -2200,10 +2200,10 @@ static void GuestRun(double now, int gi, bool press)
     }
 }
 
-// [U] Which characters a stud on the ground tests for a touch was not found (Notes 75 section 45; the pool update
+// [U] Which characters a stud on the ground tests for a touch was not found (the pool update
 // 0x1409D92B0 calls the collect callback with the pickup only, and the credit 0x1409A9CC0 goes to the shared bank in
 // free roam whoever touched it). While a guest plays, each change of the bank is logged with every human's position,
-// so a play test where only player 3 walks over studs answers it. At most 120 lines a session.
+// so a test where only player 3 walks over studs shows it. At most 120 lines a session.
 static uint64_t s_studWas = ~0ull;
 static int s_studLines = 0;
 static void StudWatch(double now)
@@ -2386,7 +2386,7 @@ static void Init(bool probe, int ports, bool join3, bool splitTest, bool viewTes
     if (viewTest)
         Log("4p view test: %s\n", s_view.on ? "on (Ctrl+Alt+5 or D-pad Right on the third pad: off -> 3 rect modes for player 2's view)" :
             "OFF - not the code this was written for");
-    InitOwn();                                    // cut 31: needs layout3 (guest section), view_test and game2_test
+    InitOwn();                                    // needs layout3 (guest section), view_test and game2_test
     if (splitTest)
         Log("4p split test: %s\n", s_split.on ? "on (Ctrl+Alt+4 or D-pad Up on the third pad: coop -> horizontal -> vertical -> coop)" :
             "OFF - not the code this was written for");
@@ -2432,7 +2432,7 @@ static volatile LONG s_inTick = 0;
 static void Tick(double now)
 {
     if (g_fault || !g_base || (!g_probe && s_pc.want != 4 && !s_join.on && !s_split.on && !s_view.on && !s_pip.on && !s_g2.on && !s_guestOn)) return;
-    // one at a time: the same key press was acted on twice in one frame (77.765 s, 147.891 s) - two callers at once
+    // one at a time: otherwise two callers can act on the same key press twice in one frame
     if (InterlockedExchange(&s_inTick, 1)) return;
     __try { TickBody(now); }
     __except (EXCEPTION_EXECUTE_HANDLER)

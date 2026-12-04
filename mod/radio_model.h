@@ -1,22 +1,22 @@
 // =============================================================================================
 //  radio_model.h - the radio's content and its station schedulers (pure; no Windows, no audio).
-//  Tested by test\radio_harness.cpp; played by radio.h.
+//  Unit-tested; played by radio.h.
 //
 //  The content comes from Radio\radio_runtime.tsv (written by Radio\_tools\make_runtime.py):
 //    S <station> <name> <freq> <adGapMin> <adGapMax> <adsMin> <adsMax> <newsEveryMin> <idEverySongs>
 //      <linkChance> <linesMin> <linesMax> <afterDarkFrom> <afterDarkTo>
 //    C <owner> <kind> <clipId> <file> <dur> <gainDb> <introS> <ref> <tags> <label>
 //
-//  Every station is "live" (the GTA trick): its clock runs whether or not anyone listens, and it
+//  Every station is "live": its clock runs whether or not anyone listens, and it
 //  plans its programme a block at a time - after each song: maybe news, an ad break or a host
 //  link (outro for the song that ended, a time / weather / traffic / chat line or a call-in, then
 //  an intro for the next song, talked over the song's own intro when it is long enough), a station
 //  ID every few songs, then the next song. Tuning in plays whatever is airing, from where it is.
 //
-//  THE MUSIC SOURCE (2026-11-13, the listener's music on every station): a station's music comes from one
+//  THE MUSIC SOURCE: a station's music comes from one
 //  of four sources, and only the music changes - the host, the IDs, the calls, the ads and the news
 //  stay the station's own:
-//    SRC_AI    the generated songs (the default; PlanBlockAi is the original scheduler, untouched)
+//    SRC_AI    the generated songs (the default; scheduled by PlanBlockAi)
 //    SRC_LIB   the listener's own files (K_TRACK clips, appended at run time; a shuffled deck)
 //    SRC_APP   the listener's music app: "ext" slots the radio thread stretches / cuts to the app's
 //              real tracks; the station's own clips never air while the app is heard
@@ -137,7 +137,7 @@ inline bool IsAiMusic(const Clip& c)
 
 // [radiologo1] The dial: n stations and "off" (index n) in a ring. A step skips the stations that can't
 // play (ok[i] == 0: no songs or segments and no music of the listener's), so a half-made station never
-// tunes to silence; with every station ok it is the old (i + steps) mod (n + 1). -1 = off.
+// tunes to silence; with every station ok it is (i + steps) mod (n + 1). -1 = off.
 inline int StepDial(int cur, int steps, const std::vector<uint8_t>& ok)
 {
     const int n = static_cast<int>(ok.size());
@@ -411,7 +411,7 @@ struct StationState
     std::vector<int> recent[K_COUNT];
     std::vector<int> recentShared[K_COUNT];
     Rng    rng;
-    // the music source (SRC_AI: everything above is the original scheduler's, untouched)
+    // the music source (SRC_AI: everything above is PlanBlockAi's)
     uint8_t source = SRC_AI;
     bool   genreLines = false;     // the pool is the station's genre: its own genre-flavoured lines may air
     bool   introOver = false;      // library_talkover: an intro_any may go over a track's start
@@ -481,8 +481,8 @@ inline int PickFrom(const Library& L, const std::vector<int>& from, std::vector<
     return pick;
 }
 
-// [house1] One of the station's jingles: the only one (as before, no random draw, so a one-jingle station's
-// schedule is unchanged), else a pick that avoids the last one played.
+// [house1] One of the station's jingles: the only one (no random draw for a
+// one-jingle station), else a pick that avoids the last one played.
 template <class Ok>
 inline int PickJingle(const Library& L, const Station& st, StationState& s, Ok ok)
 {
@@ -565,7 +565,7 @@ inline void PushExt(StationState& s, double& at, float dur)
 }
 
 // One block of the generated-music programme: whatever follows the song that just ended, then the
-// next song. (This is the scheduler as it was before the music sources: moved here unchanged.)
+// next song.
 inline void PlanBlockAi(StationState& s, const Library& L, int si, const World& w)
 {
     const Station& st = L.stations[si];
@@ -982,8 +982,8 @@ inline bool InsertBulletin(StationState& s, const Library& L, int kind, const Wo
 }
 
 // A wanted-mode event (a level up, or getting away). A station holds at most one bulletin in
-// waiting and the latest news wins, so stepping 1 -> 5 makes one level-5 bulletin, not five
-// (2026-10-24: five back to back, on every station, was far too many). Getting away is only news
+// waiting and the latest news wins, so stepping 1 -> 5 makes one level-5 bulletin, not five.
+// Getting away is only news
 // where the chase was reported; if nothing aired yet, there is nothing to report.
 inline void WantedEvent(StationState& s, int kind)
 {

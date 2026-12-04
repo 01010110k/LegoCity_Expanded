@@ -1,5 +1,5 @@
 // =============================================================================================
-//  garage.h - [garage1] the player's car garages (Notes\85). The decisions are in garage_model.h (pure;
+//  garage.h - [garage1] the player's car garages. The decisions are in garage_model.h (pure;
 //  test\garage_harness.cpp); the vehicle state machine of every bay is sites_model.h's and the engine calls
 //  are sites.h's (si::World: SpawnAIVehicle, park, pin, fade, weak refs, the facing watchdog), exactly as
 //  marina.h's berths. This file adds the bays, the records' file, storing a car the player leaves in a bay

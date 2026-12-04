@@ -1,5 +1,5 @@
 // ============================================================================
-//  taxiui_model.h - the Frantic Fares HUD's state, pure logic (taxi7, 2026-11-27, Notes 79 section 7;
+//  taxiui_model.h - the Frantic Fares HUD's state, pure logic (taxi7;
 //  taxi8: banners for all 14 destinations).
 //
 //  The level script level_franticfares.sf announces the shift with PrintToScreen("FFUI: ...") lines; lcudrive's

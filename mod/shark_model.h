@@ -1,6 +1,6 @@
 // =============================================================================================
-//  shark_model.h - the rare shark (Notes\61). Pure logic: no Windows, no game memory.
-//  The design (2026-11-19): the shark is not guaranteed. A long time in the water brings a chance
+//  shark_model.h - the rare shark. Pure logic: no Windows, no game memory.
+//  Design: the shark is not guaranteed. A long time in the water brings a chance
 //  of being eaten, but in general a player can swim across.
 //
 //  One State per player (co-op: each player has their own clock; one player's swim never puts the

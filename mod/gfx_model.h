@@ -1,6 +1,6 @@
 // =============================================================================================
-//  gfx_model.h - the graphics overhaul's decisions, pure (2026-11-19, Notes\57). The same contract
-//  as weather_model.h: plain numbers in, numbers out, so test\gfx_harness.cpp runs it as is.
+//  gfx_model.h - the graphics overhaul's decisions, pure. The same contract
+//  as weather_model.h: plain numbers in, numbers out, so a unit test can run it as is.
 //  gfx.h is the engine side (the per-view PostEffect settings, the render camera copy, the shader
 //  floats).
 //
@@ -271,7 +271,7 @@ inline EngineOut MapEngine(const Engine& level, float detail, float rim, float n
 }
 
 // ---- the aerial haze: the height fog's distance veil, only where the level already has height fog ------
-// transmittance = 2^-(... + nearDensity * min(d, nearDistance)) (Notes 53 section 2): the veil reaches
+// transmittance = 2^-(... + nearDensity * min(d, nearDistance)): the veil reaches
 // its full depth V at nearDistance and stays there. Ours: V = 0.32 x haze (20 % at 400 u+), half at night.
 struct Haze { bool on; float nearDist, nearDens; };
 struct HazeOut { bool write; float nearDist, nearDens; };

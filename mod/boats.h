@@ -1,6 +1,6 @@
 // =============================================================================================
-//  boats.h - [boats2] the traffic boats: no more processions (2026-11-19, Notes 56 section 8).
-//  The decisions are in boats_model.h (pure; test\boats_harness.cpp). This is the engine side, run
+//  boats.h - [boats2] the traffic boats: spawn spacing and no long files of boats.
+//  The decisions are in boats_model.h (pure, unit-tested). This is the engine side, run
 //  from cPopulationManager::Update after the original (the system phase, as sites.h):
 //    * spawn_gap: the boat map's two spawn-spacing floats (0x1411700E0 = 16, 0x1411700E8 = 8, read only
 //      by the placement routine 0x140702420 at 0x1407024F1 / 0x1407024FA) x [boats] spawn_gap. The two
@@ -28,8 +28,8 @@ static btm::Mem      g_mem;
 static float         g_acc = 0.0f, g_sumT = 0.0f;
 static int           g_fadedFile = 0, g_fadedCap = 0;
 static bool          g_wasOn = false;
-static bool          g_fleetOn = false;      // [fleet1] fleet.h runs the boats: the file breaker / cap below stand aside (Notes 97)
-static bool          g_fleetBlock = false;   // [fleet3] fleet.h wants NO new lane boats: the spacing floats x kBlockGap (Notes 97 section 10)
+static bool          g_fleetOn = false;      // [fleet1] fleet.h runs the boats: the file breaker / cap below stand aside
+static bool          g_fleetBlock = false;   // [fleet3] fleet.h wants NO new lane boats: the spacing floats x kBlockGap
 static const float   kBlockGap = 60.0f;      // 16 -> 960 u: the gap alone is past the boat ring's 80 u - the placement 0x140702420
                                              // keeps no lane point, so it adds no lane boat; parked / script / stand boats do not use it
 

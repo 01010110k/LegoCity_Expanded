@@ -1,5 +1,5 @@
 // =============================================================================================
-//  boatphys.h - [boatphys1] the player's boat physics: the engine side (2026-11-29, Notes 96).
+//  boatphys.h - [boatphys1] the player's boat physics: the engine side.
 //  The decisions are boatphys_model.h (pure; test\boatphys_harness.cpp). This file hooks, reads, writes, logs.
 //
 //  WHERE IT RUNS [P, exe TimeDateStamp 0x591B08C3]
@@ -17,11 +17,11 @@
 //            That throws away everything the stock Update did to the velocities - its gravity, the height servo
 //            0x1404EC940 (vy += (clamp(waterY + 0.25 - y) - vy) * 30 * dt), the attitude servo 0x1404DDBB0
 //            (adds to body+0x30), the booster thrust - and nothing else: the Dyno step integrates what we wrote,
-//            collisions included (the plane.h recipe, Notes 23 / 28).
+//            collisions included (the plane.h recipe).
 //            The drive joint ([veh+0xFE8]+8, a ContactJoint set by 0x1404E2BE0 every frame: side grip + a velocity
 //            motor to the drivetrain speed, capped at the def's Max Velocity) is switched off for this step
 //            (joint+0x28 = 0; the stock code sets it back to 1 in its next Update, so stock resumes by itself).
-//            The stock jump (0x1404A6470: v += up * Jump, sets fc6 bit 2; boats need fc6 bit 3, Notes 23 #7) fired
+//            The stock jump (0x1404A6470: v += up * Jump, sets fc6 bit 2; boats need fc6 bit 3) fired
 //            inside the Update is detected by fc6 bit 2 rising and handed to the model (x jump_scale).
 //      Drag  the base update's linear drag (0x1404AC080, F = -0.375 m v) is skipped for these boats in Hook_Drag
 //            (OwnsDrag), as for the player's car.
@@ -41,21 +41,21 @@ namespace bp {
 
 static const uintptr_t RVA_VT_BOAT = 0xCE5A08, SLOT_UPDATE = 91, FN_BOAT_UPDATE = 0x4ECAC0;
 static const uintptr_t FN_WATER  = 0x4EC400;    // float (veh): the water height under the hull, FLT_MAX = none [P]
-// boatphys3: how a stock boat REALLY floats [P]: the engine's Dyno water volumes. ApiVehicleDynoListener (vtable 0x140CDD048,
+// How a stock boat floats [P]: the engine's Dyno water volumes. ApiVehicleDynoListener (vtable 0x140CDD048,
 // RTTI) slot 16 = 0x1404A31D0 (this, water, vehicle instance, float* buoyancy, float* drag) is called for a body in a water
 // volume: it writes the buoyancy Remap3(lerp(BuoyancyMin, Max, speed / Max Velocity); 0.1, 4, 16) and the water drag
 // Remap3(def+0x1BC; 0.005, 0.05, 1) for the caller to apply, sets fc6 |= 8 (in water) and veh+0xF58 = how deep (from the
-// volume's bounds 0x140AB9C20: its max y is the surface). The float servo 0x1404EC940 / its ray found nothing in the
-// open sea (2026-11-29 23:32 log: 1024 = 1 on every boat).
+// volume's bounds 0x140AB9C20: its max y is the surface). The float servo 0x1404EC940 / its ray finds nothing in the
+// open sea (veh+0x1024 = 1 on every boat there).
 static const uintptr_t RVA_FLUID_SLOT = 0xCDD0C8, FN_FLUID = 0x4A31D0;
-// boatphys6: the stock sea boundary [P]. ApiVehicleUserData_Boat (vtable 0x140C614F8) slot 3 = 0x1401A9E20 (ud, char, seat),
+// The stock sea boundary [P]. ApiVehicleUserData_Boat (vtable 0x140C614F8) slot 3 = 0x1401A9E20 (ud, char, seat),
 // for a player in seat 1: when the boat's tile (the 30 u grid: A = (x + 450) / 30, B = -(z - 450) / 30, id A*100 + B;
 // 0x140612850 / 0x140609F40) is a ZONE 0 'Boundary Limits' tile (0x140190530 -> 0; LegoCityVehicleSettings.txt), or it is
 // inside a TurnAround zone, or within 40 u of (-79, 41) on tiles 11..13 x 12..14, it sets ud+0x12A0 = 1: the input lock
 // [char+0x340]+0xB0 |= 8, a forced 4 u/s (veh vt 0x270) and a yaw target from its OWN heading copy ud+0x12C0 turning
 // at 10000 BAM/s (veh vt 0x268), until that copy crosses the push direction ud+0x12B0 / +0x12B8; then 0, and again at
-// once while still on a boundary tile. Our velocities ignore the forced speed and yaw, so a fast boat that ran deep into
-// the ring sat there with the input locked (log 2026-11-30 01:41: 3.7 u/s for 70 s). FireBoat's slot 3 (0x1401A4060)
+// once while still on a boundary tile. Our velocities ignore the forced speed and yaw, so a fast boat that runs deep into
+// the ring stays there with the input locked (measured: 3.7 u/s for 70 s). FireBoat's slot 3 (0x1401A4060)
 // calls it at 0x1401A42D4.
 static const uintptr_t RVA_BOATUD_SLOT = 0xC61510, FN_BOATUD = 0x1A9E20, SITE_FIREBOATUD = 0x1A42D4;
 static const uintptr_t FN_LEVELS = 0x606BE0, FN_GRIDOF = 0x47C0, FN_TILEZONE = 0x190530;
@@ -63,13 +63,13 @@ static const uintptr_t UD_STATE = 0x12A0, UD_PUSHX = 0x12B0, UD_PUSHZ = 0x12B8, 
 static const uintptr_t SITE_WATER = 0x4EC961;   // the stock float servo 0x1404EC940's call to it (its only use in the Update) [P]
 static const uintptr_t FN_BOUNDS = 0xAB9C20;    // (instance, vec4* a, vec4* b): the body's bounds via vt[4] [P]
 static const uintptr_t VEH_DRIVE = 0xFE8;       // -> boat drive (+8 = its ContactJoint) [P 0x1404EC891, 0x1404E2A30]
-static const uintptr_t JNT_ON    = 0x28;        // byte: BuildRows skips the joint when 0 [P Notes 20]
-static const uintptr_t VEH_FC6   = 0xFC6;       // bit 2 = a jump in progress [P Notes 23]
+static const uintptr_t JNT_ON    = 0x28;        // byte: BuildRows skips the joint when 0 [P]
+static const uintptr_t VEH_FC6   = 0xFC6;       // bit 2 = a jump in progress [P]
 static const uintptr_t VEH_LAND  = 0x1025;      // 0 = land under the hull (0x1404EC6A4) [P]
 static const uintptr_t VEH_ATTACH = 0x4C8;      // non-null: posed on a parent object (0x1404ADDD0); logged, not gated
-static const uintptr_t DRV_BOOSTING = 0x1190;   // drivetrain byte: the booster is active [P Notes 23 #4]
-static const uintptr_t CTRL_BOOST = 0x37;       // input byte: the boost button [P Notes 21]
-static const uintptr_t CTRL_HORN = 0x35, CTRL_HORN_B = 0x36;   // input bytes: the horn held (LB / L3) [P airplane.h, Notes 37]
+static const uintptr_t DRV_BOOSTING = 0x1190;   // drivetrain byte: the booster is active [P]
+static const uintptr_t CTRL_BOOST = 0x37;       // input byte: the boost button [P]
+static const uintptr_t CTRL_HORN = 0x35, CTRL_HORN_B = 0x36;   // input bytes: the horn held (LB / L3) [P airplane.h]
 static const uintptr_t DEF_JUMP   = 0x1A70;     // VehicleDefBoat Jump [P registration 0x1404CEB71]
 static const uintptr_t DEF_MAXV = 0x174, DEF_CAMH = 0x188, DEF_CAMD = 0x18C, DEF_CAMHM = 0x194, DEF_CAMDM = 0x198;
 static const uintptr_t PLAYERS = 0x1C74920;     // MechCharacter* [4]
@@ -81,8 +81,8 @@ typedef void (__fastcall* BoundsFn)(void* inst, float* a, float* b);
 static UpdateFn s_orig = nullptr;
 static void**   s_slot = nullptr;
 static volatile bool g_fault = false;
-// boatphys2: the water height the STOCK servo got this Update (its call site redirected). boatphys1 called the query
-// again after the Update and never wrote a frame in play (11-29 log: top seen 0.0 on every boat).
+// The water height the STOCK servo got this Update (its call site redirected). Calling the query again after the
+// Update returns no height in play (0.0 on every boat), so the servo's own result is used.
 static CallPatch s_waterPatch = { "boat water", SITE_WATER, FN_WATER, nullptr, 0, false };
 static void*  s_curVeh = nullptr;
 static float  s_curWater = 0.0f;
@@ -197,10 +197,10 @@ struct Ctx
     int   nAi = 0, nPad = 0; bool aiLogged = false;                                     // frames an AI / script fed the inputs
     volatile bool turnBack = false; volatile DWORD tbAt = 0, tbStart = 0; volatile float pushX = 0.0f, pushZ = 0.0f;
     DWORD wallLogAt = 0; int nWall = 0, nTurnBack = 0, nCancel = 0;
-    float revT = 0.0f; bool revLogged = false;                                       // boatphys11: time astern
-    int   nSkip = 0;                                                                   // boatphys10: stock zone checks skipped
+    float revT = 0.0f; bool revLogged = false;                                       // time astern
+    int   nSkip = 0;                                                                   // stock zone checks skipped
     int   nEdge = 0; float edgeMax = 0.0f; DWORD edgeLogAt = 0; float goodX = 0.0f, goodZ = 0.0f; DWORD goodAt = 0; int nDry = 0;
-    volatile int trace = 0; const char* traceWhy = ""; char wsrc = '?'; int traces = 0;    // the frame trace (boatphys9)
+    volatile int trace = 0; const char* traceWhy = ""; char wsrc = '?'; int traces = 0;    // the frame trace
 };
 static Ctx s_ctx[4];
 
@@ -277,7 +277,7 @@ static void UdAfter(void* ud, void* ch)
     if (grid) tile = TileAt(grid, x, z, &zone);
     if (state == 1)
     {
-        const bool open = p.sea_limit != 2 || (zone == 0 && bpm::TileOpen(p, tile));     // boatphys8: the ring is off unless sea_limit 2
+        const bool open = p.sea_limit != 2 || (zone == 0 && bpm::TileOpen(p, tile));     // the ring is off unless sea_limit 2
         const bool held = c->turnBack && now - c->tbStart > 8000;
         if (open || held)
         {
@@ -306,12 +306,12 @@ static void UdAfter(void* ud, void* ch)
     }
 }
 
-// boatphys10: with sea_limit 0 / 1 a player's boat runs only the first part of the stock update, 0x14019BFE0 (ud, char,
+// With sea_limit 0 / 1 a player's boat runs only the first part of the stock update, 0x14019BFE0 (ud, char,
 // seat) - the shared vehicle user-data update, called first with the same arguments [P 0x1401A9E49] - and NONE of the
-// zone logic after it. Cancelling the turn-back afterwards (boatphys8 / 9) was too late: in the same call its state-1
-// handler had already called the vehicle's vt 0x270 (4 u/s: drivetrain +0x11AC = 4, +0x11B0 |= 1), and the drivetrain's
-// cruise step (0x1404D5AF0, Notes 27) then held the throttle to 4 u/s - the 2026-11-30 20:45 trace: throttle 0.00 at
-// 5.6 u/s, decaying to 3.9 = the rubber band, 1,622 frames in one ride, all over the sea.
+// zone logic after it. Cancelling the turn-back afterwards is too late: in the same call its state-1
+// handler has already called the vehicle's vt 0x270 (4 u/s: drivetrain +0x11AC = 4, +0x11B0 |= 1), and the drivetrain's
+// cruise step (0x1404D5AF0) then holds the speed at 4 u/s (traced: throttle 0.00 at
+// 5.6 u/s, decaying to 3.9, over the open sea).
 static const uintptr_t FN_UD_BASE = 0x19BFE0;
 static bool SkipZones(void* ud)
 {
@@ -372,8 +372,8 @@ static bool __fastcall FluidHook(void* self, void* water, void* inst, float* buo
 }
 
 // A player's boat = that player's own vehicle reference (ch+0x428 / +0x430, as PlayerVehicle) AND that player in its
-// driver's seat. boatphys2 used the driver seat alone; a boat left behind kept the player there, and two boats flapped
-// "takes" / "leaves" in the same millisecond (11-29 23:32 log).
+// driver's seat. The driver seat alone is not enough: a boat left behind keeps the player there, and two boats would
+// both claim the same player.
 static int PlayerOf(void* veh)
 {
     uint8_t* drv = UserDataDriver(VehicleUserData(veh));
@@ -518,7 +518,7 @@ static bool PadInputs(int player, bpm::In& in, float vf)
     return true;
 }
 
-// boatphys8: the edge of the whole mod world (sea_limit 1): the box (ini edge_*) and where the engine's water ends (no
+// The edge of the whole mod world (sea_limit 1): the box (ini edge_*) and where the engine's water ends (no
 // water-volume answer while the hull is down = past the sea: a current back toward the last point that had water).
 static void WorldEdge(Ctx& c, const bpm::Params& p, bpm::In& in, int player)
 {
@@ -530,10 +530,9 @@ static void WorldEdge(Ctx& c, const bpm::Params& p, bpm::In& in, int player)
     const float vx = c.pv[0], vz = c.pv[2];
     const bpm::EdgeOut e = bpm::Edge(p, in.pos[0], in.pos[2], vx, vz, fh[0], fh[1], rh[0], rh[1], in.pos[0] + vx * 1.2f, in.pos[2] + vz * 1.2f);
     float px = e.pushX, pz = e.pushZ, w = e.w, st = e.steer, br = e.brake;
-    // boatphys9: NO force where the engine's water volume goes quiet. boatphys8 pushed back toward the last spot the volume
-    // answered after 1.5 s of silence - that was the "rubber band" (log 2026-11-30 20:27: at -52,-29 / -35,405 / -59,731, all
-    // inside the world, open water the sea-level fallback floats correctly). Only logged now, once per boat, as a map of
-    // where the volumes have gaps.
+    // NO force where the engine's water volume goes quiet: the volumes have gaps inside the world (e.g. at -52,-29 /
+    // -35,405 / -59,731), open water the sea-level fallback floats correctly; pushing back toward the last spot the
+    // volume answered pulled boats back there. Only logged, once per boat, as a map of where the volumes have gaps.
     const bool vol = now - c.wAt < 250;
     if (!vol && !c.st.air && c.wAt && now - c.wAt > 1500 && c.nDry++ == 0 && p.log)
         Log(">>> boatphys: player %d - no water volume here (%.0f, %.0f) for 1.5 s; afloat on the sea level, nothing pushes back\n",

@@ -1,12 +1,12 @@
 // =============================================================================================
-//  weapons.h - [weapons] blasters, a rocket launcher and a bat on foot, players 1 - 4 (Notes 99).
+//  weapons.h - [weapons] blasters, a rocket launcher and a bat on foot, players 1 - 4.
 //
 //  Kid-friendly LEGO style: a pedestrian who is hit breaks apart into the game's own death puff and drops studs;
 //  nobody bleeds. Everything visible is the game's own: its bolts (projectile, muzzle flash, trail, impact,
 //  sounds, the props they smash), its character death, its death debris, its stud spawn, the car fireball and
 //  the explosion system from [explosions], the throws from [ragdoll].
 //
-//  The engine facts (all [P] by disassembly, Notes 99 section 2):
+//  The engine facts (all [P] by disassembly):
 //    * fire a bolt: LegoCityBolts (*0x1417EC7B0) vtable slot 43 (0x14086BF60) (bolts, shooterChar, pos4*, mtx*,
 //      u8* boltTypeId, 0x800, nullptr) -> bolt*, as _PaintingShootBolt does (0x140847281); the type id from its
 //      name by 0x140870CB0 (bolts, u8* out, name); the matrix from the direction by 0x140964850 (mtx*, dir*).
@@ -19,7 +19,7 @@
 //    * the death debris: 0x1408E4AD0 (*0x1417EC778, level, u16* id, pos*, vel*, -1, scale, 0, 0), the ids
 //      ExplodeOrange_2B / 2C / 3A and Explode3 resolved at boot into .data 0x141190BB0 / BB4 / BB8 / B0C.
 //    * studs: 0x1409A44F0 with SpawnStuds' own arguments (0x14010B428), context = level+0xBB0 (if +0xB18).
-//  Not proven until played [U]: the bolts' visuals in the open world (the ray gun's own are used there), how a
+//  Not verified in game [U]: the bolts' visuals in the open world (the ray gun's own are used there), how a
 //  turned pedestrian's death looks, the shoot animations without a held gun mesh.
 //
 //  Cost: nothing drawn = one compare per PM update and per bolt step. Firing: one bolt per shot (pool cap
@@ -27,7 +27,7 @@
 // =============================================================================================
 #pragma once
 #include "weapons_model.h"
-#include "weapon_items.h"                // [weapons3] the selected weapon as a model in the hand (Notes 111)
+#include "weapon_items.h"                // [weapons3] the selected weapon as a model in the hand
 
 namespace wpn {
 

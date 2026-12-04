@@ -1,6 +1,6 @@
 // =============================================================================================
-//  carbuilder.h - [carbuilder1] the in-game car builder (Notes 92). Decisions: carbuilder_model.h (pure,
-//  test\carbuilder_harness.cpp); the layers / slots / options: carbuilder_table.h (generated from
+//  carbuilder.h - [carbuilder1] the in-game car builder. Decisions: carbuilder_model.h (pure,
+//  unit-tested); the layers / slots / options: carbuilder_table.h (generated from
 //  World\carbuilder\modules.py, the same source as the builder vehicle SmallCars_CraterBLD in PATCH.DAT).
 //
 //  1. WHAT DRAWS. A vehicle's character object O = *(veh+0x60) (the leaf getter 0x1404A1430) holds its live

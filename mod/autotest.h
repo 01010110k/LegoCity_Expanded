@@ -6,9 +6,9 @@
 //    (either hotkey again = stop)
 //
 //  It drives through the game's OWN keyboard controls (J accelerate, K brake/reverse, A/D steer,
-//  Space = lcudrive's handbrake), so stock `[` and lcudrive `]` get identical inputs and the A/B is
-//  fair. Keys are injected only while the game has focus; losing focus, getting out, pausing, or a
-//  collision (a sudden loss of speed nobody asked for) ends the pass and lets go of every key.
+//  Space = lcudrive's handbrake), so stock `[` and lcudrive `]` get identical inputs for a
+//  comparison. Keys are injected only while the game has focus; losing focus, getting out, pausing, or a
+//  collision (a sudden loss of speed the inputs did not cause) ends the pass and lets go of every key.
 //  Each phase is logged, and its id goes into the telemetry `phase` column (straight 1-4,
 //  handling 11-19) for tools\telemetry_report.py.
 // =============================================================================================
@@ -121,7 +121,7 @@ static void Tick(uint32_t now, bool focus, uint32_t frame)
     const Phase& p = g_seq[g_i];
     const float el = (now - g_t0) / 1000.0f;
 
-    // a sudden loss of speed nobody asked for = we hit something: let go of everything
+    // a sudden loss of speed the inputs did not cause = a hit: let go of everything
     if (!(p.keys & K_BRK) && g_lastVt && now - g_lastVt < 60 && g_lastV - v > 2.0f)
     {
         Stop("collision");

@@ -1,9 +1,9 @@
 // =============================================================================================
-//  voice_model.h - the cut voice lines (Notes\46 §4): which recorded line fits the moment, and
+//  voice_model.h - the cut voice lines: which recorded line fits the moment, and
 //  when. Pure: the moment in, a line (a conversation manifest + a conversation name) out, so
 //  test\voice_harness.cpp runs it as is. voice.h asks the game's own dialogue system to play it.
 //
-//  2026-11-15: the cut lines are played where a moment in the game fits them in context.
+//  The cut lines are played at moments in the game that fit them.
 //  Every line below is recorded (10 languages), subtitled (text.csv) and has its
 //  stuff\conversations\flow\<manifest>.txt, but no script or exe path ever plays it.
 //

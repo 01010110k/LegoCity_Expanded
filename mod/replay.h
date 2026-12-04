@@ -1,5 +1,5 @@
 // =============================================================================================
-//  replay.h - [replay1] replay completed side missions in free roam (Notes\84-replay-side-missions.md).
+//  replay.h - [replay1] replay completed side missions in free roam.
 //
 //  The 76 side missions in replay_table.h (vehicle time trials, boat races, free running time
 //  trials, vehicle robberies, vehicle robbers' garages, gang fights) never start again once done,

@@ -1,9 +1,9 @@
 // =============================================================================================
-//  weather.h - rain, fog and weather zones: the engine side (2026-11-18, Notes\53).
-//  weather_model.h holds every decision (pure, test\weather_harness.cpp); this file only reads the
+//  weather.h - rain, fog and weather zones: the engine side.
+//  weather_model.h holds every decision (pure, unit-tested); this file only reads the
 //  camera, hands the model's numbers to the engine and to the shaders, and logs.
 //
-//  WHERE IT HOOKS [P disasm, Notes\53 section 2]
+//  WHERE IT HOOKS [P disasm]
 //    The engine builds one PostEffect settings object per view (camera) per frame:
 //      0x140375FE0  PostEffectManager::ComputeSettings(mgr, view, out)
 //         resets `out`, blends the level's PostEffect volumes into it by the view's camera position
@@ -26,7 +26,7 @@
 //  CO-OP: every view has its own camera, so each split-screen half gets the weather of where its
 //  camera is (the engine fog, the engine rain). The shader floats are one set for the whole frame:
 //  they take the STRONGER of the views' values, so the screen rain / grey light show on both halves
-//  while either player is in a zone (limit, Notes\53 section 6).
+//  while either player is in a zone (limit).
 // =============================================================================================
 #pragma once
 #include "weather_model.h"
@@ -99,14 +99,14 @@ static uint32_t SessionSeed()
     return s;
 }
 
-// [br3] no weather effects in the Backrooms (fog leaked into a room that lies under the fishing village's
-// zone): the zones are 2-D (x / z), so a view deep below a zone was in it.  Below
+// [br3] no weather effects in the Backrooms: the zones are 2-D (x / z), so a view deep below a zone (a room
+// under the fishing village's zone) would be in it.  Below
 // this height (the Backrooms lie under y -19.7; nothing above ground is this low) a view has NO weather at all - no
 // zone, its state snapped to nothing at once (no fade), its engine fog and rain switched off - per view, so in co-op
 // the partner above keeps his.
 static const float kNoWeatherBelowY = -15.0f;
 
-// 2026-11-25: no rain inside interiors. The police station and every other interior is its own level, and the
+// No rain inside interiors. The police station and every other interior is its own level, and the
 // weather is the city's. Not in the city (the game's own flag, the one the map's location line uses: an interior
 // shows its level name) = no weather, snapped to nothing at once like the Backrooms. Unreadable = treated as the city.
 static bool Indoors()
@@ -190,7 +190,7 @@ static void StepAt(View& v, const float pos[3], const Config& cfg, bool on, uint
     v.seen = now;
     wxm::Mix tgt = {};
     int zone = -1; float zw = 0.0f;
-    const bool below = pos[1] < kNoWeatherBelowY || Indoors();      // [br3] + interiors (2026-11-25)
+    const bool below = pos[1] < kNoWeatherBelowY || Indoors();      // [br3] + interiors
     if (on && !below)
     {
         const double now_s = Seconds();
@@ -203,11 +203,11 @@ static void StepAt(View& v, const float pos[3], const Config& cfg, bool on, uint
     ZoneLog(v, cfg, on ? zone : -1, zw, who, idx);
 }
 
-// [rain3] (Notes\78) The engine's rain block, settings +0x358 .. +0x688 (0x330 bytes). The per-frame reset
+// [rain3] The engine's rain block, settings +0x358 .. +0x688 (0x330 bytes). The per-frame reset
 // 0x14037C9F0 ZEROES all of it (memset at 0x14037CA96) and the volume blend 0x14037AEA0 adds a volume's
-// block only if that volume has rain on (0x14037B163) - no level has. So the block reached the evaluator
-// holding only the six fields written before: colour (0,0,0,0), box size 0, drop size 0. The drop vertex
-// shader divides by the box size (rain_boxSize, 56dc5e0ce7e84321): nothing could ever show. Here the block
+// block only if that volume has rain on (0x14037B163) - no level has. So without this the block reaches the
+// evaluator holding only six written fields: colour (0,0,0,0), box size 0, drop size 0. The drop vertex
+// shader divides by the box size (rain_boxSize, 56dc5e0ce7e84321): nothing shows. Here the block
 // gets the engine's own defaults (the constructor 0x140379170, every value below read from its code,
 // offsets relative to +0x358), then the mix's six fields. The texture handles (+0x78 / +0x110 / +0x170)
 // stay null (the files are not in the game; 3Dmigoto's RainTextures.ini supplies t13 / t14 per shader),
@@ -270,8 +270,8 @@ static void ViewFrame(void* view, uint8_t* s, const Config& cfg, bool on, uint32
     const int idx = static_cast<int>(v - g_view);
     if (!havePos)
     {
-        // 2026-11-25: was `seen = now; return` - the view's LAST rain stayed in v->sh and Publish kept sending it
-        // (rain in the Backrooms). Weather off: step it to nothing; on: hold (no place to ask).
+        // Weather off: step it to nothing (else the view's last rain would stay in v->sh and Publish would keep
+        // sending it); on: hold (no place to ask).
         if (!on) { const float nowhere[3] = { 0.0f, -1000.0f, 0.0f }; StepAt(*v, nowhere, cfg, false, now, p, "view", idx); }
         else v->seen = now;
         return;
@@ -376,7 +376,7 @@ static void Publish(const Config& cfg, bool on, uint32_t now, bool quiet = false
     // (weather switched off: the states step to nothing by themselves, so the screen effects fade too - no cut)
     const bool nonZero = out.rain > 0.0f || out.overcast > 0.0f || out.mist > 0.0f || out.gust > 0.0f;
     g_lastPublishMs = now ? now : 1;
-    // "Changing": one log line per spell, so a session's weather can be read back afterwards
+    // "Changing": one log line per spell, so a game run's weather can be read back afterwards
     if (on && cfg.weather_rain == wxm::kChanging)
     {
         static int64_t s_spell = wxm::kNoStart;
@@ -390,7 +390,7 @@ static void Publish(const Config& cfg, bool on, uint32_t now, bool quiet = false
             Log(">>> weather: changing - this spell (%.0f s each) is %s, the next %s; rain now %.2f\n", pp.spell, wxm::SpellName(a), wxm::SpellName(b), raining);
         }
     }
-    // 2026-11-25: the rain must stop on entering the Backrooms. Whatever the views say, nothing of the weather
+    // The rain stops on entering the Backrooms. Whatever the views say, nothing of the weather
     // reaches the screen while anyone is down there (the slots are one set for the whole screen).
     if (quiet)
     {
@@ -404,9 +404,9 @@ static void Publish(const Config& cfg, bool on, uint32_t now, bool quiet = false
         g_publishedNonZero = nonZero2;
 }
 
-// 2026-11-25: no rain over the loading screen. Publish runs once per WORLD update, so when the
-// world stops (a loading screen, the pause menu) the last values stayed in the slots and the main filter kept
-// drawing rain over the loading screen. The hotkey thread calls this every 15 ms: no world update for 0.4 s
+// No rain over the loading screen. Publish runs once per WORLD update, so when the
+// world stops (a loading screen, the pause menu) the last values would stay in the slots and the main filter
+// would draw rain over the loading screen. The hotkey thread calls this every 15 ms: no world update for 0.4 s
 // -> the four slots go to 0 (the states are kept, so the rain is back on the first world frame).
 static void Watch(uint32_t now)
 {

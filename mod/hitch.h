@@ -1,5 +1,5 @@
 // =============================================================================================
-//  hitch.h - [stream1 2026-11-29] what the game thread was doing during a long frame (Notes 95).
+//  hitch.h - [stream1] what the game thread was doing during a long frame.
 //
 //  The minute "perf:" line (limits.h) says THAT a frame took 100+ ms, not why. This module says why:
 //    - every world update (the population manager's update, PMThunk) is a frame mark; the time from one mark
@@ -13,8 +13,8 @@
 //    - a gap longer than [stream] hitch_ms gives one "hitch:" line (capped per minute): the frame's timings,
 //      the streaming counters and the most common stacks (leaf function, then the first game functions under
 //      it). Once a minute, if there were hitches, a "hitch profile:" line with the functions that were on the
-//      stack most often across all of them (inclusive). Game functions are printed as addresses (exe VA, the
-//      same numbers as the Notes), system DLLs by their nearest export, lcudrive by offset (lcudrive.map).
+//      stack most often across all of them (inclusive). Game functions are printed as addresses (exe VA),
+//      system DLLs by their nearest export, lcudrive by offset (lcudrive.map).
 //  Gaps over 2 s (a loading screen, the pause menu, alt-tab) are only counted.
 //  [stream] hitch_log = 0 switches all of it off (no thread). Needs (before it): Log, g_base, g_iniPath.
 // =============================================================================================

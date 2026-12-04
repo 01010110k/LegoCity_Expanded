@@ -1,6 +1,6 @@
 // =============================================================================================
-//  gfx.h - the graphics overhaul: the engine side (2026-11-19, Notes\57). gfx_model.h holds every
-//  decision (pure, test\gfx_harness.cpp); this file reads / writes the engine and logs.
+//  gfx.h - the graphics overhaul: the engine side. gfx_model.h holds every
+//  decision (pure, unit-tested); this file reads / writes the engine and logs.
 //
 //  WHERE IT WORKS [P disasm, exe TimeDateStamp 0x591B08C3]
 //  1. The per-view PostEffect settings (the weather hook, weather.h): Hook_PostEval calls
@@ -59,7 +59,7 @@ static EpDefaultsFn g_epDefaults = nullptr;          // set by Init only if its 
 static volatile bool g_fault = false;                // a fault = no graphics writes for the session
 static volatile bool g_camFault = false;             // the camera layer has its own
 static volatile LONG g_autoLevel = 0;                // [gfx2] 0 .. 3, set by gfx2.h's Auto governor (0 = the preset as chosen)
-static float g_handicam = 0.0f;                      // 0..1, set by the Backrooms when its handicam runs (MERGE.md)
+static float g_handicam = 0.0f;                      // 0..1, set by the Backrooms when its handicam runs
 
 struct View
 {
@@ -355,7 +355,7 @@ static void CamImpl(void* dst, const Config& cfg, bool on)
     for (int r = 0; r < 3; ++r) for (int i = 0; i < 3; ++i) At<float>(c, CAM_ROWS + 0x10 * r + 4 * i) = rows[r][i];
     for (int i = 0; i < 3; ++i) At<float>(c, CAM_POS + 4 * i) = pos[i];
 }
-// [fix1] the far plane (gfxm::FarFor): on the render copy, a player's camera only, before the matrices are built
+// the far plane (gfxm::FarFor): on the render copy, a player's camera only, before the matrices are built
 static const uintptr_t CAM_NEAR = 0x34C, CAM_FAR = 0x350;             // read by the projection 0x140323E10 [P disasm]
 static volatile bool g_farFault = false;
 static bool g_farSeen = false, g_farRaised = false;

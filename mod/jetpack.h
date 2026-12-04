@@ -1,12 +1,12 @@
 // =============================================================================================
-//  jetpack.h - the astronaut's jetpack: higher, longer, and resumable in the air (Notes\30).
+//  jetpack.h - the astronaut's jetpack: higher, longer, and resumable in the air.
 //
 //  Each flight is a JetPackAddOn the game builds on the second jump press in the air; it copies
 //  its climb height (0.55 above the press) and fuel (1.5 s) from the character data at creation.
 //  Let go and it is not deleted - it stays attached, "spent" (state 3), until you land, and the
 //  game refuses a new one while it exists: that is the land-first rule.
 //
-//  lcudrive takes the single call to UpdateAstroJetPack (0x140048225, Notes\30 §4.2). Before it:
+//  lcudrive takes the single call to UpdateAstroJetPack (0x140048225). Before it:
 //  a fresh JUMP press while falling with a spent add-on that still has fuel replays the game's own
 //  take-off (OnAdded's body: HoverUp, take-off anim, state 1, new target, sound) - the flight
 //  carries on with the fuel that was left. After it: a flight created this frame gets our height

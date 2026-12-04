@@ -1,6 +1,6 @@
 @echo off
 REM Builds lcutool.exe (release builder) and Setup.exe (the player's installer). vcvars first, then pushd here.
-REM 0.1.3: the default image base (no /BASE), ASLR with high entropy, DEP; version resources from version.h.
+REM Linker: the default image base (no /BASE), ASLR with high entropy, DEP; version resources from version.h.
 call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat" >nul 2>&1
 pushd "%~dp0"
 if not exist out mkdir out

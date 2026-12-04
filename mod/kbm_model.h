@@ -1,7 +1,7 @@
 // =============================================================================================
 //  kbm_model.h - [kbm1] keyboard-and-mouse controls, the pure part (no Windows, no game memory):
 //  the [controls] settings, W / S into a vehicle's source input block, and the mouse -> right
-//  stick shaping for the camera. kbm.h is the runtime; test\kbm_harness.cpp tests this. Notes 82.
+//  stick shaping for the camera. kbm.h is the runtime; test\kbm_harness.cpp tests this.
 // =============================================================================================
 #pragma once
 #include <cstdint>
@@ -29,7 +29,7 @@ struct KbmConfig
     float mouse_hold_foot = 0.0f;  // the same on foot (0 = the game's own camera behaviour)
     float mouse_hold_eps = 0.12f;  // the stick deflection used for the hold (alternating sign: no net turn)
     int   mouse_device   = 10;     // the game's input device the mouse feeds (10 = KeyboardMouse1); when it is not
-                                   // connected, the first connected keyboard device (10 .. 13) instead (fix 2)
+                                   // connected, the first connected keyboard device (10 .. 13) instead
     int   mouse_clip     = 0;      // 1 = keep the cursor inside the game window while mouse look is live
     // camera distance cycle: the game's own -> preset 1 .. 4 -> the game's own, per player
     int      cam_cycle    = 1;      // 0 = off (every player on the game's own camera)
@@ -56,8 +56,8 @@ inline bool  Fin(float v) { return v == v && v < 3.0e38f && v > -3.0e38f; }
 // The keyboard player = the first of players 1 / 2 whose port holds a keyboard device; none = player 1.
 struct Port { int dev; bool en; };
 inline bool IsKeyboardDevice(int dev) { return dev >= 10 && dev <= 13; }
-// [fix 2, 2026-12-01] In play no port held a keyboard device (the log's device list: no device had a port), so this
-// fell back to player 1 even when player 1 had the controller. Next rule: the one of players 1 / 2 without a controller
+// In play a port need not hold a keyboard device at all; the rule above then falls back to player 1 even when
+// player 1 has the controller. Next rule: the one of players 1 / 2 without a controller
 // of their own (pad.h PortFor < 0), player 2 only while in the game.
 inline int KeyboardPlayer(const Port* ports, int n, const bool hasPad[2] = nullptr, bool p2Here = false)
 {
@@ -67,7 +67,7 @@ inline int KeyboardPlayer(const Port* ports, int n, const bool hasPad[2] = nullp
 }
 
 // The pad the mouse feeds: the configured device when it is connected, else the first connected keyboard device
-// (10 .. 13). [P, live log 2026-11-30: KeyboardMouse1 (10) was not connected; Keyboard1 (11) was the live one]
+// (10 .. 13). [P, in play: KeyboardMouse1 (10) can be unconnected while Keyboard1 (11) is the live one]
 inline int MouseDevice(int cfg, const bool* connected, int n)
 {
     if (cfg >= 0 && cfg < n && connected[cfg]) return cfg;
@@ -108,7 +108,7 @@ inline bool WsApply(const KbmConfig& c, const WsIn& in, Pedals& p)
     return changed;
 }
 
-// [fix 2] The game's control copy 0x1404AC720 (cars, bikes, boats: src -> working block, from vslot 0x310) drops a
+// The game's control copy 0x1404AC720 (cars, bikes, boats: src -> working block, from vslot 0x310) drops a
 // source throttle in two cases [P]: the stick-direction drive mode (src+0x38 set by the player's input writer
 // 0x1406CAA7C for vehicles whose user data says so) - throttle zeroed, then the stick direction's length used - and
 // a > 45 deg tilt (0x1404AC92B). So W is also raised in the WORKING block right after the copy (CtrlCopy hook),
@@ -170,7 +170,7 @@ inline LookOut LookStep(Look& s, const KbmConfig& c, const LookIn& in)
     const float dt = Clampf(Fin(in.dt) ? in.dt : 1.0f / 60.0f, 1.0f / 240.0f, 0.1f);
     const float sens = Clampf(Fin(c.mouse_sens) ? c.mouse_sens : 1.0f, 0.0f, 20.0f);
     const float sy = Clampf(Fin(c.mouse_sens_y) ? c.mouse_sens_y : 1.0f, 0.0f, 20.0f);
-    // DirectInput Y grows toward the user (mouse pulled back): forward = up unless inverted
+    // DirectInput Y grows as the mouse is pulled back: forward = up unless inverted
     const float ky = c.mouse_invert_y ? 1.0f : -1.0f;
     s.pendX = Clampf(s.pendX + dx * sens / kCountsPerStickFrame, -kMaxPendingFrames, kMaxPendingFrames);
     s.pendY = Clampf(s.pendY + ky * dy * sens * sy / kCountsPerStickFrame, -kMaxPendingFrames, kMaxPendingFrames);
@@ -293,7 +293,7 @@ inline bool ParsePreset(const char* s, float out[3])
     return true;
 }
 
-// [fix 2] A camera request with no distance of its own (req+0xA0 = 0: a vehicle camera whose override does not set
+// A camera request with no distance of its own (req+0xA0 = 0: a vehicle camera whose override does not set
 // one, 0x1408F07F3) cannot be scaled there: the preset then moves the rendered eye about the player instead (no wall
 // handling - meant for the open air: helicopters, flyers). focus = the player position + 1 up.
 inline void CamEye(const CamBlend& b, float eye[3], const float focus[3], const float up[3], const float right[3])

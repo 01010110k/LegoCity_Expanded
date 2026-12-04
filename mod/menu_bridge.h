@@ -5,13 +5,13 @@
 //    game thread (the menu)   reads the LIVE values from g_cfgBuf[g_cfgIdx] (as every hook does),
 //                             keeps a draft of the player's changes, and posts them as Edits with a
 //                             generation number (Post: a memcpy under an SRW lock - no I/O, no Sleep,
-//                             no Beep). It sets the existing session requests directly (atomics consumed
+//                             no Beep). It sets the existing runtime requests directly (atomics consumed
 //                             on the game thread): wd::g_request (wanted level), ap::g_recall (airliner).
 //    hotkey thread (15 ms)    HotkeyTick(): when a flush is due (FlushDue) it drains the edits, writes
 //                             lcudrive.ini (menu_ini.h: comments kept, atomic replace); the caller then
 //                             runs IniChanged() (to swallow its own write), ReloadConfig() - the same path
 //                             as a hand edit, so ApplyRadioSettings, cc::Apply, the [plane]/[airplane]
-//                             list generations and the car re-derive all happen exactly as today - and
+//                             list generations and the car re-derive all happen as for a hand edit - and
 //                             only THEN Published(gen): the draft gives way to the reloaded value with no
 //                             frame of the old one. It is also the only thread that runs ] / [ (g_modeReq),
 //                             Ctrl+Alt+R (g_reloadReq) and Unhook (g_unhookReq: Unhook Sleeps and drains
@@ -181,7 +181,7 @@ inline int MakeEdits(const mt::Item& it, int choice, float v, mini::Edit* out)
     return n;
 }
 
-// Every menu item's shipped default, as edits (Reset to Defaults). Actions / info have none. The v1-hidden
+// Every menu item's shipped default, as edits (Reset to Defaults). Actions / info have none. The hidden
 // "overhaul" ([general] enable) is not on the page, so Reset leaves it alone too.
 inline int DefaultEdits(mini::Edit* out, int cap)
 {
@@ -208,7 +208,7 @@ static volatile LONG g_saveReq = 0;        // flush now (Back out of a page)
 static volatile LONG g_defaultsReq = 0;    // Reset to Defaults (after the confirm)
 static volatile LONG g_reloadReq = 0;      // Reload Settings File
 static volatile LONG g_unhookReq = 0;      // Switch Off Until Restart (after the confirm)
-static volatile LONG g_modeReq = 0;        // +1 = ] (on), -1 = [ (stock); session only
+static volatile LONG g_modeReq = 0;        // +1 = ] (on), -1 = [ (stock); until the game restarts
 static volatile LONG g_doneGen = 0;        // the newest gen saved AND reloaded (stored after ReloadConfig)
 static volatile LONG g_failGen = 0;        // the newest gen of a refused save
 static volatile LONG g_failSeq = 0;        // counts refused saves (the page plays NOENTRY when it moves)
@@ -334,8 +334,8 @@ inline TickResult HotkeyTick(const char* iniPath, unsigned pauseByte, DWORD now,
 // ---- Switch Off Until Restart waits for the game to run ---------------------------------------------------
 // Unhook() hands the cars' body fields and lamps, the police, the street life and the airliner back through
 // their OWN game-thread updates during its Sleep(150), then sets g_unhooked, which gates those updates off
-// (lcudrive.cpp Unhook / CarThunk). The world does not update while paused [I: Notes 43 #4 - a pause of
-// over 3 s looked like helicopters "not updating"], and this request can only come from the pause menu.
+// (lcudrive.cpp Unhook / CarThunk). The world does not update while paused [I: during a pause of
+// over 3 s the helicopters do not update], and this request can only come from the pause menu.
 // So the request is latched and the caller unhooks only once the pause byte has read 0 for kUnhookRunMs;
 // meanwhile the menu is inert (pausemenu.h: no row, open pages back out). Pausing again restarts the wait.
 static const DWORD kUnhookRunMs = 250;
@@ -354,7 +354,7 @@ inline bool UnhookDue(UnhookGate& g, bool request, unsigned pauseByte, DWORD now
 // ---- the hotkey thread's menu pass (lcudrive.cpp HotkeyThread, before its focus gate) -----------------
 // A save that is due is written and published here - the pass's only ReloadConfig (published = true: the
 // caller then skips its 1 s ini poll and Ctrl+Alt+R in this pass). A Switch Off or Reload request makes the
-// save due (the values on screen are written first). Then the menu's session requests in order: Mod Effects,
+// save due (the values on screen are written first). Then the menu's runtime requests in order: Mod Effects,
 // Reload Settings File, and last Switch Off (unhook = true: the caller unhooks) - not before the game has run
 // again for kUnhookRunMs (UnhookGate). The game-thread notes are logged here (no game-thread logs).
 struct PassHooks

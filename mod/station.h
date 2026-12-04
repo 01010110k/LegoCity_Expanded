@@ -1,6 +1,6 @@
 // =============================================================================================
 //  station.h - the pause menu's "Return to Police Station" takes ONLY the player who picked it to
-//  the pavement outside the station, with no level change (2026-11-24, "station1"; Notes\69).
+//  the pavement outside the station, with no level change.
 //  Included by lcudrive.cpp just before PMThunk (it needs wd::, br::, g_backroomsFault, g_inFlight).
 //  The decisions are station_model.h's (pure, test\station_harness.cpp); the move is
 //  busted_model.h's sequence (the busted-outside one, wanted_busted.h) run for that player.
@@ -29,7 +29,7 @@
 //  THE SPOT = wanted's busted-outside spot ([wanted] busted_outside_x/_y/_z/_heading, default the
 //  story's own Story_A1_M2_ExitPoliceStation_PlayerWalkTo locator (-178.291, 3.343, -222.379),
 //  facing 20 deg, away from the door). Ground there on the stock city collision: y 3.350, flat,
-//  nothing overhead [P offline, Notes\69].
+//  nothing overhead [P offline].
 //
 //  [general] station_return = stock gives the game's own trip back (the hook then always runs the
 //  original). `[` (lcudrive stock for the session) does too.
@@ -40,7 +40,7 @@
 namespace st {
 
 static const uintptr_t RVA_DIALOG_SLOT = 0x1176DD8, RVA_DIALOG_UPDATE = 0x412F0;   // menu 0x24's update fn
-static const uintptr_t RVA_PAUSER = 0x11754F0;      // int: the player index that paused (-1 = either pad) [P Notes 44]
+static const uintptr_t RVA_PAUSER = 0x11754F0;      // int: the player index that paused (-1 = either pad) [P]
 static const uintptr_t RVA_GAME = 0x1C7A830;        // the game object (+0x3058: the frontend; +0x335D/E/F)
 static const uintptr_t FN_UNPAUSE = 0x8EBAF0;       // void(game+0x3058, 0, 1): close the pause menu [P 0x1400413AC]
 static const uintptr_t RVA_WORLDROOT = 0x1C6A768;   // 0x140606BE0 returns this; [+0x180] -> [+0x68] = the level name [P 0x1407F1D7D]
@@ -109,8 +109,7 @@ static stn::Ask Gather(int mode, const Config& cfg)
     a.outside = stn::ParseOutside(cfg.station_return);
     a.modOn = g_enabled && !g_unhooked && !g_fault;
     a.mission = wd::MissionRunning();
-    // 2026-11-25: picked in the city, it still went inside - the log said "not in LEGO City": the level
-    // NAME read did not say lego_city there. The game's own in-the-city flag (game 0x1C7A830 +0x335D, what the map's
+    // The level NAME read does not always say lego_city in the city, so the game's own in-the-city flag (game 0x1C7A830 +0x335D, what the map's
     // location line and the weather use) decides; the name only when the flag cannot be read.
     {
         const char* nm = LevelName();

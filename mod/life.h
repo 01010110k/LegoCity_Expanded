@@ -1,13 +1,11 @@
 // =============================================================================================
-//  life.h - ambient life: GTA-style street scenes (Notes\40). life_model.h picks the scene; this
+//  life.h - ambient life: GTA-style street scenes. life_model.h picks the scene; this
 //  file casts it from the crowd near you and plays it with the game's own AI.
 //
-//  2026-10-25: an overhaul of the NPCs' routines and behaviours in general, towards GTA-like
-//  street life: beach parties, jogging groups, occasional fights, people having conversations,
-//  and many more scenes besides.
+//  Scenes: beach parties, jogging groups, occasional fights, conversations and others.
 //
 //  Casting: citizens ("krawlies") 18-45 u from you, near each other, are turned into characters
-//  (0x1406A3F60, as the car-jack does - Notes\38), so the swap happens away from your face. A
+//  (0x1406A3F60, as the car-jack does), so the swap happens away from your face. A
 //  converted citizen loads CLASS_Generic -> Generic_Extended -> AI_Exterior_Male / _Female (the
 //  pedestrians' 96 ambient actions: phones, photos, queues, busking, star jumps...), Ability_Dance
 //  and the melee. The scene plays with the verbs wanted_officers.h proved: go to someone (0x13),
@@ -18,7 +16,7 @@
 //  scene ends when its lead is gone, you're 80 u away, after 2 minutes at most, or when a mission or
 //  a wanted level starts. An exception switches the director off for the session (RunLife,
 //  lcudrive.cpp).
-//  Wave 2 (Notes\40b, each recipe checked against the game's own caller): the game's own two-person
+//  Wave 2 (each recipe checked against the game's own caller): the game's own two-person
 //  conversations (cTalkMaster / cTalkSlave), joggers who really run (cWanderOnFoot on the pedestrian
 //  network at a jog), a pickpocket who flees (cFleeOnFoot) from his victim and from any cop the
 //  crowd has nearby, the crowd panicking around a police chase or a crash and scattering from your
@@ -130,10 +128,10 @@ static const char* const kCheered[] = { "Celebration_Low", "Wave", "Cheer_Clap" 
 static const char* const kGive[] = { "Give_Sandwich", "Wave" };
 static const char* const kListen[] = { "Talk_Listen", "Ponder", "CheckTime" };
 static const char* const kRobbed[] = { "Sad_Idle", "Shrug", "point" };
-static const char* const kStuntCheer[] = { "Cheer_Clap", "Celebration", "TakePhoto", "point", "Celebration_Low" };   // (11-30)
+static const char* const kStuntCheer[] = { "Cheer_Clap", "Celebration", "TakePhoto", "point", "Celebration_Low" };
 static const char* const kAfterLook[] = { "Shrug", "point", "TakePhoto2", "Ponder" };
 
-// ---- wave 2 verbs (Notes\40b) ---------------------------------------------------------------------
+// ---- wave 2 verbs ---------------------------------------------------------------------
 typedef void (__fastcall* LinkFn)(uint8_t* task, uint8_t* ch);                // 0x140102760 / 0x140B93190
 typedef void (__fastcall* FleeFn)(uint8_t* task, uint32_t flags, wd::SP* from, int mode);   // 0x1406F71F0
 typedef void (__fastcall* QInitFn)(void* q, int mask, int shape, int first, const float* p4, float r1, float r2);
@@ -239,7 +237,7 @@ static void Scatter(void* level, uint8_t* attacker, const float p[3], float r)  
 
 // Two passers-by stop and chat: the crowd's own "Interacting With Pedestrian" (2 % of their bumps;
 // 30 s, facing each other, chat anims and a voice line), started the way its collision handler does
-// (0x1400B1040, read 2026-10-26). For each of the two: the Default krawlie context, the type's
+// (0x1400B1040). For each of the two: the Default krawlie context, the type's
 // no-chat bit clear ([[k+0xD8]+0x370]+0x158 bit 4), its state k+0x30 == 0 (2 = they bump off each
 // other instead), k+0x98 bit 1 clear, and not on a crossing (both its links k+0x80 / k+0x88 of
 // type 0x800). The handler checks the last one on one side only, and k+0xD2 bit 7 first (a
@@ -292,7 +290,7 @@ static bool KChat(uint8_t* a, uint8_t* b)
 
 // ---- the crowd near you ----------------------------------------------------------------------------
 struct Cand { uint8_t* k; uint8_t* zone; int slot; float d; float pos[3]; bool cop; bool beach; };
-static const int kMaxCands = 160;                // (11-30: 96 -> 160, the band is 4-45 u now)
+static const int kMaxCands = 160;                // candidates in the 4-45 u band
 static Cand g_cand[kMaxCands];
 static int  g_nCand = 0, g_nCops = 0, g_nPeople = 0;
 
@@ -304,7 +302,7 @@ static const char* KCastWhy(uint8_t* k)
     return life::CastRefusal(wd::KrawlieDefName(k), PtrOk(x) ? At<uint8_t>(x, 0x158) : -1);
 }
 
-// ---- the once-a-minute status line (Notes 40b §11) -------------------------------------------------
+// ---- the once-a-minute status line -------------------------------------------------
 static life::Diag g_diag;
 
 static void ScanCrowd(void* level, const float yp[3], float rMin, float rMax)
@@ -378,7 +376,7 @@ static bool Convert(const Cand& c, Person& p)
 {
     p = Person{};
     if (!PtrOk(c.zone) || c.slot >= At<int32_t>(c.zone, 0x44)) { ++g_diag.convertFail; return false; }
-    if (!avp::Room(avp::kLife)) { ++g_diag.convertFail; return false; }   // [traffix1] the AI avoidance table keeps traffic's share (Notes 115)
+    if (!avp::Room(avp::kLife)) { ++g_diag.convertFail; return false; }   // [traffix1] the AI avoidance table keeps traffic's share
     if (At<uint16_t>(c.k, 0xD2) & 0xD || KCastWhy(c.k) || !wd::KrawlieConvertible(c.k)) { ++g_diag.convertFail; return false; }
     uint8_t* kt = KType(c.k);
     const bool female = PtrOk(kt) && (At<uint8_t>(kt, 0x158) & 2);
@@ -750,7 +748,7 @@ static bool Step(Scene& s, float dt, uint8_t* you)
     case life::kJog:                                                   // a jogging club: warm up, run, breathe
     {
         auto run = [&]() {
-            SetSpeed(m[0], 1.0f, 1);                                   // a jog: the run gait, slowed (Notes\40b §1)
+            SetSpeed(m[0], 1.0f, 1);                                   // a jog: the run gait, slowed
             Wander(m[0], GAIT_RUN);
             for (int i = 1; i < s.n; ++i) { SetSpeed(m[i], 1.08f, 1); Go(m[i], m[0], 1.4f + 0.9f * i, GAIT_RUN); }
         };
@@ -886,8 +884,8 @@ static void ForgetAll() { g_nSc = 0; }                   // a new world: the poi
 
 static uint32_t      g_scanT = 0;
 
-// ---- [daylife]: the stock crowd follows the clock (2026-12-01, Notes 40b §13) ---------------------------
-//  The knob [P, Notes 76 chars_limits row 10]: a krawlie zone instance's capacity +0x48 (count +0x44, array +0x38,
+// ---- [daylife]: the stock crowd follows the clock ---------------------------------------
+//  The knob [P]: a krawlie zone instance's capacity +0x48 (count +0x44, array +0x38,
 //  allocated cap x stride on its first spawn); the add (0x1406AA977 / 0x1406AAA48) refuses once count >= capacity.
 //  So lowering +0x48 stops new krawlies there and the crowd thins as people walk off and despawn out of view - no
 //  one is removed in front of anyone. Never written above the zone's own (the array's size): the own value is
@@ -927,7 +925,7 @@ static volatile bool g_stopReq = false;   // unhook: let everyone go on the next
 // Once a tick from cPopulationManager::Update (lcudrive.cpp RunLife, after wanted mode).
 //   on:      [life] enable and lcudrive on (`]`)
 //   blocked: a story mission or a wanted level - the street empties of scenes
-// Co-op (2026-11-28): the crowd is scanned round player 1 and player 2 in turn (one scan a second, so each
+// Co-op: the crowd is scanned round player 1 and player 2 in turn (one scan a second, so each
 // player's street gets a draw every other second); a scene ends when it is 80 u from both; a crash or a
 // punch is answered round the player who made it (wd::g_incidentBy / g_punchBy).
 static void Tick(void* level, float dt, const Config& cfg, int district, bool on, bool blocked)
@@ -935,7 +933,7 @@ static void Tick(void* level, float dt, const Config& cfg, int district, bool on
     uint8_t* p1 = *reinterpret_cast<uint8_t**>(g_base + eng::RVA_PLAYER1);
     if (!PtrOk(p1)) return;
     if (!g_init) { g_init = true; life::Reset(g_s, GetTickCount() | 1u); g_rng ^= GetTickCount(); }
-    // [daylife]: the hour on the game's clock; the scenes curve sets how many and how often (Notes 40b §13)
+    // [daylife]: the hour on the game's clock; the scenes curve sets how many and how often
     const float hour = life::HourOfPhase(lights::g_sunPhase);
     int dayMax = cfg.life_max_scenes; float dayEvery = cfg.life_every;
     life::ScenesFor(cfg.daylife, hour, cfg.life_max_scenes, cfg.life_every, &dayMax, &dayEvery);
@@ -985,8 +983,8 @@ static void Tick(void* level, float dt, const Config& cfg, int district, bool on
     for (int k = 0; k < 3; ++k) g_from[k] = yp[k];
     g_dir[0] = s_hd[fi][0]; g_dir[1] = s_hd[fi][1];
     g_moving = s_hs[fi] > 0.8f;
-    // 11-30: a wanted level no longer empties the street - lcudrive.cpp's `blocked` is a mission, a wanted level or
-    // the Backrooms; only a mission (or blocked without a wanted level: the Backrooms) stops the scenes now. While
+    // A wanted level does not empty the street: lcudrive.cpp's `blocked` is a mission, a wanted level or the
+    // Backrooms; only a mission (or blocked without a wanted level: the Backrooms) stops the scenes. While
     // wanted the model draws no fights, thieves, fans or idle cops (life_model.h Weight).
     const bool wanted = wd::g_shown > 0;
     const bool hardBlock = blocked && (wd::MissionRunning() || !wanted);
@@ -1028,8 +1026,8 @@ static void Tick(void* level, float dt, const Config& cfg, int district, bool on
         auto note = [&](int i, const char* what) { if (now - s_logT[i] > 30000) { s_logT[i] = now; Log("    life: %s\n", what); } };
         for (int i = 0; i < 2; ++i)
             if (wd::g_shown >= 2 && pveh[i] && pspeed[i] > 10.0f && now - s_chaseT > 1500)
-            {   // (11-29: 14 u / 6 u/s made every pedestrian near any car you drove at wanted 2+ dive - the panic hook
-                //  runs the same run-away 0x1400ADD40 the crowd's car dodge does; now a real chase only, close by)
+            {   // a real chase only, close by: the panic hook runs the same run-away 0x1400ADD40 as the crowd's
+                //  car dodge, and a wider trigger (14 u / 6 u/s) made every pedestrian near the car dive
                 s_chaseT = now;
                 const bool scream = now - s_screamT > 6000;
                 if (scream) s_screamT = now;
@@ -1043,7 +1041,7 @@ static void Tick(void* level, float dt, const Config& cfg, int district, bool on
             s_crash = inc;
             const int by = wd::g_incidentBy == 1 && pok[1] ? 1 : 0;
             // a wreck (3) clears the street; a run-over (1) or a bump (2) only the few right there - the ragdoll
-            // victim is the show, not a crowd diving at once (11-29: 10 u for every run-over)
+            // victim reacts, not the whole crowd at once
             const int kind = wd::g_incidentKind;
             Panic(level, pp[by], kind == 3 ? 10.0f : 4.0f, kind == 3);
             note(1, "people back away from your crash");
@@ -1149,12 +1147,12 @@ static void Tick(void* level, float dt, const Config& cfg, int district, bool on
     if (now - g_scanT > 1000)
     {
         g_scanT = now;
-        // (11-30: from 4 u - the near ones only for the crowd's chats, heard within ~6 u; scenes are seeded 10 u+)
+        // from 4 u: the near ones only for the crowd's chats (heard within ~6 u); scenes are seeded 10 u+
         ScanCrowd(level, yp, cfg.life_min_radius < 4.0f ? cfg.life_min_radius : 4.0f, cfg.life_radius);
 
         // and now and then two passers-by who happen to meet stop for a chat (the crowd's own, no one
         // converted): a pair within 1.6 u of each other, at most one pair every few seconds - the pairs nearest
-        // the player first (11-30: was the first pair found, usually too far to hear)
+        // the player first (the first pair found is usually too far away to hear)
         static uint32_t s_kchatT = 0, s_kchatLog = 0;
         static int s_kchats = 0;
         if (cfg.life_crowd_chats && now - s_kchatT > static_cast<uint32_t>(cfg.life_crowd_chat_every * 1000.0f))
@@ -1243,7 +1241,7 @@ static void Tick(void* level, float dt, const Config& cfg, int district, bool on
         district >= 0 && rd::kDistrictFill[district][0] ? rd::kDistrictFill[district] : "");
 }
 
-// ---- the krawlie dance party (2026-11-15; Notes\46 §1 item 1) ---------------------------------------
+// ---- the krawlie dance party ----------------------------------------------------------------------
 //  The cut script action PumpUpTheKrawlieJam(position, radius) = SAction_KrawliePartyTime (vtable
 //  0x140C3C9D8, Execute 0x1400AF420), never called by any script [P]: the level is ctx->vt[1]() - the
 //  same object CreateAICharacter hands getPM [P 0x1401067E8] and the one wd::GetWorld gives - and

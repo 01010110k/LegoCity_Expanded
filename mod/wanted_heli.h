@@ -1,22 +1,20 @@
 // =============================================================================================
-//  wanted_heli.h - the police helicopter (2026-11-13: with the police boats, for the
-//  higher wanted levels). Part of wanted.h (namespace wd); the flying model is
-//  copter_model.h (harness-tested). Notes\33 §3 and §7.3 planned it; Notes\43 has the research of
-//  2026-11-13 (the addresses, the recipe, its two corrections) and the review that followed.
+//  wanted_heli.h - the police helicopter at the higher wanted levels. Part of wanted.h
+//  (namespace wd); the flying model is copter_model.h (unit-tested).
 //
 //  Nothing in the game AI-flies a helicopter [P]: no script follows or circles anything with one,
 //  the traffic pursuit only turns its own traffic into pursuers and ChaseTask has no Hover branch,
 //  and the engine's servo would fly a Police_Responder at 6 u/s half a unit off the ground. So:
 //    * the director (HeliTick, from cPopulationManager::Update - the only place the game's spawn
-//      calls are safe, Notes\33 §8) spawns Police_Responder (Enforcer 9,0: a Hover helicopter with
+//      calls are safe) spawns Police_Responder (Enforcer 9,0: a Hover helicopter with
 //      a "Searchlight" lamp and siren lamps [P]) with the engine's own SpawnAIVehicle 0x1406FE560 -
 //      SAction_CreateAIApiVehicle's call, which streams the model in itself (status 1 until it's
 //      loaded) and registers it as a script vehicle, so traffic culling never takes it [P]. One at
 //      `heli_level` (4), two from `heli_level2` (5). Seats locked (SetLocked's +0x34 word), pilot
-//      state forced to 2 = flying (the only state the vehicle side keeps "occupied", Notes\26),
+//      state forced to 2 = flying (the only state the vehicle side keeps "occupied"),
 //      siren on (TurnOnSirene 0x14019B020: ud+0x5C4), forced max detail (veh+0xFC7 |= 0x20);
-//    * HoverThunk (lcudrive.cpp) flies it - HeliFly - the way it flies the player's helicopter
-//      (Notes\28): velocities taken before ApiVehicleHover::Update, copter_model.h's written after;
+//    * HoverThunk (lcudrive.cpp) flies it (HeliFly) the way it flies the player's helicopter:
+//      velocities taken before ApiVehicleHover::Update, copter_model.h's written after;
 //    * the level drops, the chase ends, you're busted, wanted mode switches off: it climbs and
 //      flies off, then fades out (ud vt[13] with FadeOut, VehicleAction_Destroy's call) [P]; a story
 //      mission, `[`, the unhook or the city's traffic switched off: it fades out at once; a new
@@ -25,8 +23,8 @@
 //    * while one has you in sight (copter::InSight: `heli_sight`, horizontally) it counts as a
 //      pursuer - but alone, once the cars have lost you, only for `heli_hold` seconds
 //      (wanted_model.h HeliHold: it flies 36 u/s and no car does 20, and there's no line-of-sight
-//      test). It sees your crimes too. It never arrests anyone (no officer comes down from it: the
-//      visible-cause rule, Notes\38);
+//      test). It sees your crimes too. It never arrests anyone (no officer comes down from it, so
+//      nothing visible could make the arrest);
 //    * at night its searchlight: a private copy of the lamp definition (lights.h's method) with
 //      dynamics on, aimed at you by writing the copy's LocatorOffset, which the light update
 //      multiplies into the lamp's world matrix (0x1404D7E10..0x1404D7EF9) [P].
@@ -337,7 +335,7 @@ static const char* const kHeliOwner = "lcudrive_heli_spawn";
 // A spawn that answered "streaming in" holds the model for our owner hash until a spawn of it
 // succeeds (SpawnAIVehicle lets go of it then, 0x1406FE72C). Not wanted any more before that: let go
 // of it ourselves, so a helicopter model nobody uses isn't kept in memory (the game runs close to its
-// commit limit - the startup crash of 2026-11 was bad_alloc).
+// commit limit; running out shows as bad_alloc).
 static void HeliPreloadRelease(const char* why)
 {
     if (!g_heliPreload) return;
@@ -708,7 +706,7 @@ static void HeliBeam(int i, void* veh, const float tp[3], bool haveT, const Conf
     At<float>(cp, lights::AD_FALLOFF) = cfg.wanted_heli_beam_range;
     for (int c = 0; c < 3; ++c)
         At<float>(cp, lights::AD_COLOUR + 4 * c) = At<float>(orig, lights::AD_COLOUR + 4 * c) * cfg.wanted_heli_beam_intensity;
-    // the visible beam mesh down to you: x = tan(FoV/2) FallOff scale.x, y = scale.y, z = scale.z (Notes\25)
+    // the visible beam mesh down to you: x = tan(FoV/2) FallOff scale.x, y = scale.y, z = scale.z
     if (cfg.wanted_heli_beam_mesh)
     {
         const float t = std::tan(Clampf(fov, 1.0f, 170.0f) * 0.00872665f);

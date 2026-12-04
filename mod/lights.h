@@ -1,7 +1,7 @@
 // =============================================================================================
 //  lights.h - real headlights, using the engine's own vehicle light system.
 //
-//  What the engine already has (Notes\25-headlights.md): every car carries lamp attachments
+//  What the engine already has: every car carries lamp attachments
 //  (VehicleDefAttachment: "Front Left Head", "Rear Right Brake", ...). The headlights are flagged
 //  Nighttime Only, and each lamp instance owns a DynamicLight spot object from spawn. The per-frame
 //  light update 0x1404D7A90 turns a Nighttime Only lamp on only when the vehicle owner's night byte
@@ -20,7 +20,7 @@
 //  live lamp lists hold, so nothing depends on bookkeeping surviving a despawn or a level change:
 //  any lamp still pointing at one of our copies when it should not is simply pointed back.
 //
-//  WHICH WAY A LAMP SHINES (2026-11-14: the Sphinx car's headlights pointed backwards)
+//  WHICH WAY A LAMP SHINES
 //  The light update builds each lamp's world matrix as LocatorOffset (def+0x118) x the model's lamp
 //  locator, turned half round its up axis (0x1404A8B20 with its last argument 1: 0x1404A8BF9..C7F)
 //  x the vehicle's matrix veh+0x210, and hands row 2 to the light as its axis (0x140067810 <-
@@ -28,7 +28,7 @@
 //  pos - row2*d to pos + row2, 0x1402D3BF0, with a +z projection, 0x1402D63D0) [P]. A model's lamp
 //  locators sit square in the car (the four models read: identity), so an untouched LocatorOffset
 //  shines ahead. But the artists also used the LocatorOffset to turn the lamp's BULB mesh onto the
-//  model's brick, and with dynamics off on every car nobody saw where that left the light: of the
+//  model's brick, and with dynamics off on every car the light's direction never showed: of the
 //  226 headlight lamps in the vehicle records, MUSCLECARS_SPHINX's and UBER_BRUTE's two are turned
 //  half round (they shine backwards) and SaloonCars_Arbalest's two a quarter up (into the sky).
 //  [lights] headlight_autofix measures each lit lamp against the car (the engine's own joint
@@ -553,7 +553,7 @@ static void CarLamps(void* veh, bool lit, const Config& cfg)
         // Reach comes from the range FLOOR: the light update takes max(floor + 0.1, FallOff..).
         // FallOff itself stays as shipped, because the visible beam mesh is sized by it
         // (0x1404D8490: width = tan(FoV/2) * FallOff * Beam Static Scale.x) - raising it to the
-        // reach made every beam ~10x too wide (seen 2026-10-23). A FoV change is cancelled
+        // reach makes every beam ~10x too wide. A FoV change is cancelled
         // out of the mesh through its x scale, so the mesh keeps its shipped size.
         At<float>(cp, AD_RANGE)    = cfg.headlight_range - 0.1f;
         {
@@ -565,8 +565,8 @@ static void CarLamps(void* veh, bool lit, const Config& cfg)
         }
         // The beam mesh is a fixed-size textured wedge: x = tan(FoV/2) * FallOff * scale.x, y = scale.y,
         // z (its length) = scale.z, about one car long on the cars checked, whatever the light's reach.
-        // From the chase camera its far end is a hard flat line across the road (seen
-        // 2026-11-11). Scaled to nothing it draws nothing; the light itself is untouched.
+        // From the chase camera its far end is a hard flat line across the road.
+        // Scaled to nothing it draws nothing; the light itself is untouched.
         if (!cfg.headlight_beam)
             At<float>(cp, AD_BEAM_SX) = At<float>(cp, AD_BEAM_SY) = At<float>(cp, AD_BEAM_SZ) = 0.0f;
         for (int c = 0; c < 3; ++c)

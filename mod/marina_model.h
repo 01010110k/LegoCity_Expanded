@@ -1,12 +1,11 @@
 // =============================================================================================
-//  marina_model.h - marinas, moored / anchored boats and boat STATIONS (2026-11-19, marina1, Notes\56).
+//  marina_model.h - marinas, moored / anchored boats and boat STATIONS (marina1).
 //  Pure: the [marina] lines, the station decisions, the press / reach / placement rules - so
 //  test\marina_harness.cpp runs it as is. marina.h is the engine side; both lean on sites_model.h:
 //  every boat here is a sitem::Stand driven by sitem::Tick (the same spawn / park / boarded / away /
 //  faded / never-removed-beside-a-player state machine as the [sites] stands).
 //
-//  The goal (2026-11-19): marinas with spawnable boats, and a kind of summon station for the
-//  boats. So:
+//  Marinas with spawnable boats, and summon stations for boats:
 //    berthN   = model, boat | anchored, x, y, z, heading [, label]      (sitem::ParseStand's line;
 //               "anchored" = a boat with no map pin). A boat that waits there like a [sites] stand:
 //               taken -> yours; left elsewhere -> faded once nobody is near it, and the berth is
