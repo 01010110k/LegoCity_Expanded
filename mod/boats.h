@@ -28,6 +28,10 @@ static btm::Mem      g_mem;
 static float         g_acc = 0.0f, g_sumT = 0.0f;
 static int           g_fadedFile = 0, g_fadedCap = 0;
 static bool          g_wasOn = false;
+static bool          g_fleetOn = false;      // [fleet1] fleet.h runs the boats: the file breaker / cap below stand aside (Notes 97)
+static bool          g_fleetBlock = false;   // [fleet3] fleet.h wants NO new lane boats: the spacing floats x kBlockGap (Notes 97 section 10)
+static const float   kBlockGap = 60.0f;      // 16 -> 960 u: the gap alone is past the boat ring's 80 u - the placement 0x140702420
+                                             // keeps no lane point, so it adds no lane boat; parked / script / stand boats do not use it
 
 static bool CheckSig()
 {
@@ -103,10 +107,11 @@ static bool PlayerPos(int i, void** veh, float out[3])
 static void Tick(void* pm, float dt, const Config& cfg, bool on, bool lcuOn)
 {
     const btm::Params& p = cfg.boats;
+    if (g_fleetBlock && lcuOn) { SetGap(kBlockGap, "the fleet runs: no lane boats ([fleet] stock = 0)"); g_wasOn = false; return; }
     on = on && p.enable;
     if (!on)
     {
-        if (g_wasOn) { SetGap(1.0f, lcuOn ? "[boats] enable = 0" : "lcudrive off ([)"); g_mem = btm::Mem(); g_wasOn = false; }
+        if (g_wasOn || g_k != 1.0f) { SetGap(1.0f, lcuOn ? "[boats] enable = 0" : "lcudrive off ([)"); g_mem = btm::Mem(); g_wasOn = false; }
         return;
     }
     if (!g_wasOn) { g_wasOn = true; g_acc = 0.0f; }
@@ -155,6 +160,7 @@ static void Tick(void* pm, float dt, const Config& cfg, bool on, bool lcuOn)
     const bool mission = wd::MissionRunning();
     btm::Params q = p;
     if (mission) { q.files = 0; q.cap = 0; }                                  // a story mission: nothing faded
+    if (g_fleetOn) { q.files = 0; q.cap = 0; }                                // [fleet1] the stock boats left are fleet.h's (removed out of view)
     const btm::Out o = btm::Step(g_mem, b, n, step, q);
     if (o.idx >= 0)
     {

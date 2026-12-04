@@ -65,6 +65,8 @@ static volatile LONG g_audible  = 0;      // out: the radio is (or is fading) on
                                           // the game's music for it
 static const volatile uint8_t* g_pauseByte = nullptr;   // the game's "paused" byte (static, safe to read here)
 static volatile LONG g_district = -1;     // the game's district index (Notes\37 §5), -1 = not known
+static const char* volatile g_areaFill = nullptr;   // [subdist1] the mod's district as a {district} id (subdist.h), or null
+static const char* volatile g_subFill = nullptr;    // [subdist1] the sub-district's {district} id, or null
 static volatile LONG g_vehClass = -1;     // kVehicleFill index of what the player drives, -1 = on foot
 static volatile LONG g_aiOn     = 0;      // Ctrl+Alt+/: the AI songs on every station (this session)
 static volatile LONG g_hasMine  = 0;      // the ini puts some station on something other than ai
@@ -170,6 +172,9 @@ struct Settings
     float    svcLead = 0.6f;              // seconds before a track ends that the app pauses for the DJ
     int      svcMaxMin = 15;              // a track longer than this gets the DJ in anyway (0 = never)
     int      svcOpenTune = 0;             // tuning to a service station opens its playlist
+    // [mymusic1] the drop-in folders <radio root>\My Music\<Station Name> and My Music\All Stations
+    int      myMusic = 1;                 // my_music
+    int      myMusicMixAi = 1;            // my_music_mix_ai: under music = ai, with the AI songs (0: instead of them)
 };
 
 static Settings g_setIn;                  // written by Configure() (another thread), under g_setLock
@@ -221,7 +226,7 @@ static void Configure(const Settings& s)
     AcquireSRWLockExclusive(&g_setLock);
     g_setIn = s;
     ReleaseSRWLockExclusive(&g_setLock);
-    InterlockedExchange(&g_hasMine, AnyMine(s) ? 1 : 0);
+    InterlockedExchange(&g_hasMine, (AnyMine(s) || s.myMusic) ? 1 : 0);   // [mymusic1] Ctrl+Alt+/ can turn My Music off too
     InterlockedIncrement(&g_cfgVer);
 }
 
@@ -543,6 +548,8 @@ static radio::World WorldNow()
     const LONG d = g_district;                // the list's own `D` map when it has one, else the built-in
     if (d >= 0 && d < 32 && g_lib.hasDistricts) strncpy_s(w.district, g_lib.district[d].c_str(), _TRUNCATE);
     else if (d >= 0 && d < 24) strcpy_s(w.district, kDistrictFill[d]);
+    if (const char* a = g_areaFill) strncpy_s(w.area, a, _TRUNCATE);       // [subdist1] the mod's district
+    if (const char* s = g_subFill) strncpy_s(w.sub, s, _TRUNCATE);         // [subdist1] and its sub-district
     const LONG v = g_vehClass;
     if (v >= 0 && v < static_cast<LONG>(sizeof(kVehicleFill) / sizeof(kVehicleFill[0]))) strcpy_s(w.vehicle, kVehicleFill[v]);
     return w;
@@ -568,8 +575,9 @@ struct StationMusic
     radio::SourceOut res;                 // what the station plays now (ResolveSource)
     bool     resolved = false;
     std::vector<radio::Track> genre, over;   // the last scan's tracks for it
+    std::vector<radio::Track> myOwn, myAll;  // [mymusic1] My Music\<Station>\ and the All Stations files for it
     bool     overRead = false;
-    uint32_t poolStamp = 0xFFFFFFFFu;     // which list is in its pool (scan gen x 2 + override)
+    uint32_t poolStamp = 0xFFFFFFFFu;     // which list is in its pool (scan gen x 4 + which)
     std::string lastNote;                 // the last log line about it
 };
 
@@ -577,6 +585,14 @@ static std::vector<StationMusic> g_mus;
 static bool          g_haveScan = false;   // a scan result for this station list arrived
 static uint32_t      g_scanGen = 0, g_scanTaken = 0;
 static int           g_trackFails = 0;     // library files that would not open, in a row
+// [mymusic1] My Music: the folders the last scan walked, their stamp then, the change being waited out
+static std::vector<std::wstring> g_myDirs;
+static uint64_t      g_myStamp = 0, g_myNewStamp = 0;
+static DWORD         g_myCheckAt = 0, g_myChangedAt = 0;
+static bool          g_myCreated = false;  // the station folders were made (or found) this session
+static bool          g_haveMy = false;     // a scan looked at My Music
+static bool          g_fullPending = false;   // a full (library) scan is posted and not yet taken
+static const float   kMyMixAi = 0.5f;      // my_music_mix_ai: every other block or so is the AI programme
 static app::Smtc*        g_smtc = nullptr;
 static app::AppVolume*   g_vol = nullptr;
 static radio::AppCtl     g_ctl;
@@ -624,6 +640,12 @@ static bool NeedLibrary()
         if (want == radio::SRC_LIB || want == radio::SRC_APP || (k && (k->form == radio::PL_FOLDER || k->form == radio::PL_M3U))) return true;
     }
     return false;
+}
+
+// [mymusic1] My Music matters whenever my_music is on and the AI toggle is off.
+static bool NeedMyMusic()
+{
+    return g_set.myMusic && !g_aiOn && !lib::g_libOff && !g_root.empty();
 }
 
 static bool NeedService()
@@ -691,6 +713,12 @@ static radio::SourceIn SourceInFor(int si)
     in.appOff = app::g_appOff != 0 || g_appFinal;        // (given back for good: the game window closed)
     in.appBound = g_appBound;
     in.talkover = g_set.libTalkover != 0;
+    if (g_set.myMusic && si < static_cast<int>(g_mus.size()))        // [mymusic1]
+    {
+        in.myOwn = static_cast<int>(g_mus[si].myOwn.size());
+        in.myAll = static_cast<int>(g_mus[si].myAll.size());
+    }
+    in.mixAi = g_set.myMusicMixAi != 0;
     return in;
 }
 
@@ -699,10 +727,13 @@ static void ApplyPool(int si, const radio::SourceOut& o)
 {
     if (o.src != radio::SRC_LIB || si >= static_cast<int>(g_mus.size())) return;
     StationMusic& m = g_mus[si];
-    const uint32_t stamp = g_scanTaken * 2u + (o.overridePool ? 1u : 0u);
+    const uint32_t which = o.overridePool ? 1u : (o.my == radio::MY_OWN ? 2u : (o.my == radio::MY_ADD ? 3u : 0u));
+    const uint32_t stamp = g_scanTaken * 4u + which;
     if (stamp == m.poolStamp) return;
     bool capped = false;
-    const std::vector<int> idx = radio::AppendTracks(g_lib, si, o.overridePool ? m.over : m.genre, &capped);
+    // [mymusic1] the station's My Music folder + the All Stations files for it, or its genre pool + those
+    const std::vector<int> idx = radio::AppendTracks(g_lib, si, which == 1u ? m.over : which == 2u ? radio::MergeTracks(m.myOwn, m.myAll)
+                                                                 : which == 3u ? radio::MergeTracks(m.genre, m.myAll) : m.genre, &capped);
     radio::SetPool(g_lib, si, idx);
     m.poolStamp = stamp;
     if (capped) Log("!!! radio: %s: the radio holds %d of your tracks already - the rest wait for a restart of the game\n", StationName(si), g_lib.trackClips);
@@ -721,6 +752,12 @@ static std::string SourceNote(int si, const radio::SourceOut& o, const radio::So
         break;
     case radio::SRC_LIB:
         if (o.overridePool) _snprintf_s(b, sizeof(b), _TRUNCATE, "%s plays your music (playlist_%s: %d tracks)", st.name.c_str(), st.id.c_str(), in.overridePool);
+        else if (o.my == radio::MY_OWN)                                          // [mymusic1]
+            _snprintf_s(b, sizeof(b), _TRUNCATE, "%s plays My Music (%d in its folder, %d from All Stations)%s", st.name.c_str(), in.myOwn, in.myAll,
+                        o.mixAi ? " mixed with its AI songs" : "");
+        else if (o.my == radio::MY_ADD)
+            _snprintf_s(b, sizeof(b), _TRUNCATE, "%s plays your music (%d %s tracks + %d from My Music\\All Stations)%s", st.name.c_str(), in.genrePool,
+                        radio::GenreName(st.genre), in.myAll, o.why == radio::SW_APP_OFF_LIB ? " - your music app isn't there" : "");
         else _snprintf_s(b, sizeof(b), _TRUNCATE, "%s plays your music (%d %s tracks)%s", st.name.c_str(), in.genrePool, radio::GenreName(st.genre),
                          o.why == radio::SW_APP_OFF_LIB ? " - your music app isn't there" : "");
         break;
@@ -755,11 +792,11 @@ static void ResolveSources(bool init)
         const radio::SourceOut o = radio::ResolveSource(in);
         StationMusic& m = g_mus[i];
         const bool changed = !m.resolved || o.src != m.res.src || o.genreLines != m.res.genreLines || o.introOver != m.res.introOver ||
-                             o.overridePool != m.res.overridePool;
+                             o.overridePool != m.res.overridePool || o.mixAi != m.res.mixAi;
         ApplyPool(i, o);
         if (!init && i < static_cast<int>(g_st.size()))
         {
-            if (changed) radio::SetSource(g_st[i], g_lib, i, o.src, o.genreLines, o.introOver);
+            if (changed) radio::SetSource(g_st[i], g_lib, i, o.src, o.genreLines, o.introOver, o.mixAi ? kMyMixAi : 0.0f);
         }
         m.res = o; m.resolved = true;
         const std::string note = SourceNote(i, o, in);
@@ -780,20 +817,32 @@ static void InitStations()
     {
         radio::Rng r; r.s = g_seed + i * 7919u + 1;
         const radio::SourceOut& o = g_mus[i].res;
-        radio::Init(g_st[i], g_lib, static_cast<int>(i), g_seed, 30.0f + r.Uniform() * 900.0f, w, o.src, o.genreLines, o.introOver);
+        radio::Init(g_st[i], g_lib, static_cast<int>(i), g_seed, 30.0f + r.Uniform() * 900.0f, w, o.src, o.genreLines, o.introOver,
+                    o.mixAi ? kMyMixAi : 0.0f);
     }
 }
 
-static void PostScan()
+// `myOnly`: [mymusic1] only the My Music folders (the library is not walked) - unless a full scan is
+// still owed, which a newer job would otherwise drop (the latest job wins).
+static void PostScan(bool myOnly = false)
 {
+    if (myOnly && g_fullPending) myOnly = false;
     lib::ScanJob* job = new (std::nothrow) lib::ScanJob();
     if (!job) return;
     job->gen = ++g_scanGen;
+    job->myOnly = myOnly;
+    if (!myOnly) g_fullPending = true;
+    if (g_set.myMusic && !g_root.empty())
+    {
+        job->myRoot = g_root + L"My Music";
+        job->myCreate = !g_myCreated;
+        g_myCreated = true;
+    }
     for (int i = 0; i < g_set.nLibFolders && i < 8; ++i) if (g_set.libFolders[i][0]) job->roots.push_back(g_set.libFolders[i]);
     for (const radio::Station& st : g_lib.stations)
     {
         lib::StationJob sj;
-        sj.id = st.id; sj.genre = st.genre;
+        sj.id = st.id; sj.name = st.name; sj.genre = st.genre;
         if (const StationKeys* k = KeysFor(st.id))
         {
             sj.extra = k->genre;
@@ -813,6 +862,7 @@ static void TakeScan(lib::ScanResult* r)
 {
     if (!r) return;
     if (r->gen != g_scanGen || r->st.size() != g_lib.stations.size()) { delete r; return; }   // superseded
+    if (!r->myOnly) g_fullPending = false;
     if (r->fault)
     {
         Log("!!! EXCEPTION in the radio's library scan - your library is off for this session; library stations %s\n",
@@ -821,6 +871,23 @@ static void TakeScan(lib::ScanResult* r)
         return;
     }
     g_scanTaken = r->gen;
+    // [mymusic1] My Music: its lists, and the folders to watch
+    if (static_cast<int>(g_mus.size()) != static_cast<int>(g_lib.stations.size())) g_mus.resize(g_lib.stations.size());
+    for (size_t i = 0; i < r->st.size() && i < g_mus.size(); ++i)
+    {
+        g_mus[i].myOwn.swap(r->st[i].myOwn);
+        g_mus[i].myAll.swap(r->st[i].myAll);
+    }
+    g_myDirs.swap(r->myDirs);
+    g_myStamp = r->myStamp; g_myNewStamp = r->myStamp; g_myChangedAt = 0;
+    g_haveMy = r->myRead;
+    if (r->myOnly)
+    {
+        for (const std::string& s : r->notes) Log("    %s\n", s.c_str());
+        for (const std::string& s : r->warnings) Log("!!! %s\n", s.c_str());
+        delete r;
+        return;
+    }
     g_haveScan = true;
     for (size_t i = 0; i < r->st.size() && i < g_mus.size(); ++i)
     {
@@ -1249,8 +1316,29 @@ static DWORD WINAPI Thread(LPVOID)
                 if (cfgChanged)
                 {
                     if (NeedLibrary() && !lib::g_libOff) { PostScan(); scanOwed = false; }
+                    else if (NeedMyMusic()) PostScan(true);      // [mymusic1] music = ai: only My Music is walked
                     else if (g_aiOn) scanOwed = true;            // changed under Ctrl+Alt+/: scanned on the way back
+                    if (!g_set.myMusic && g_haveMy)
+                    {
+                        // my_music = 0: the folders' tracks leave every pool
+                        for (StationMusic& m : g_mus) { m.myOwn.clear(); m.myAll.clear(); m.poolStamp = 0xFFFFFFFFu; }
+                        g_myDirs.clear(); g_haveMy = false;
+                    }
                     resolve = true;
+                }
+                // [mymusic1] a file added to / taken out of a My Music folder: the folders' times every 3 s
+                // (a few attribute reads); a change is rescanned once it has held still for 3 s (a copy in progress)
+                if (NeedMyMusic() && !g_myDirs.empty() && tick - g_myCheckAt >= 3000)
+                {
+                    g_myCheckAt = tick;
+                    const uint64_t st = lib::MyMusicStamp(g_myDirs);
+                    if (st != g_myNewStamp) { g_myNewStamp = st; g_myChangedAt = tick ? tick : 1; }
+                    else if (g_myChangedAt && st != g_myStamp && tick - g_myChangedAt >= 3000)
+                    {
+                        g_myChangedAt = 0; g_myStamp = st;
+                        Log("    radio: my music: a folder changed - rescanning\n");
+                        PostScan(true);
+                    }
                 }
                 if (lib::ScanResult* r = lib::TakeScanResult()) { TakeScan(r); resolve = true; }
                 if (lib::g_libOff != libOffSeen) { libOffSeen = lib::g_libOff; resolve = true; }
@@ -1315,6 +1403,7 @@ static DWORD WINAPI Thread(LPVOID)
                 {
                     aiSeen = ai; resolve = true;
                     if (!ai && NeedLibrary() && !lib::g_libOff && (scanOwed || !g_haveScan)) { PostScan(); scanOwed = false; }
+                    else if (!ai && NeedMyMusic() && !g_haveMy) PostScan(true);   // [mymusic1]
                 }
                 stage = 1;
                 if (InterlockedExchange(&g_openLink, 0)) OpenTunedLink(true);
@@ -1399,7 +1488,7 @@ static DWORD WINAPI Thread(LPVOID)
                 WORD& prevB = pl ? padPrevButtons2 : padPrevButtons;
                 const WORD b = ps.Gamepad.wButtons, edge = static_cast<WORD>(b & ~prevB);
                 prevB = b;
-                if (inVeh && FocusIsGame() && !paused)      // paused: the D-pad belongs to the menus (Mod Options)
+                if (inVeh && FocusIsGame() && !paused && !g_cbEditing[pl])   // paused: the D-pad belongs to the menus (Mod Options); [carbuilder1] editing: to the builder
                 {
                     if (g_set.padNext && (edge & g_set.padNext)) ++steps;
                     if (g_set.padPrev && (edge & g_set.padPrev)) --steps;
@@ -1459,7 +1548,8 @@ static DWORD WINAPI Thread(LPVOID)
         {
             if (i == g_station && tunedSrc == radio::SRC_APP && ctlRuns) continue;
             const radio::SourceOut& r = g_mus[i].res;
-            if (g_mus[i].resolved && g_st[i].source != r.src) radio::SetSource(g_st[i], g_lib, i, r.src, r.genreLines, r.introOver);
+            if (g_mus[i].resolved && (g_st[i].source != r.src || (g_st[i].mixAi > 0.0f) != r.mixAi))
+                radio::SetSource(g_st[i], g_lib, i, r.src, r.genreLines, r.introOver, r.mixAi ? kMyMixAi : 0.0f);
         }
 
         // ---- the music app: it plays in the tuned station's music slots, paused for everything else ----

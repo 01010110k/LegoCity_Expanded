@@ -43,7 +43,7 @@ namespace sitem {
 
 // kMaxStands = the ini's stand1..stand12; kMaxExtra more slots are filled from the life-spot data's "car" lines
 // (spots_model.h: parked scenery cars, kind "scenery" = a car with no map pin); kMaxSlots = both.
-enum : int { kMaxStands = 12, kMaxExtra = 48, kMaxSlots = kMaxStands + kMaxExtra };
+enum : int { kMaxStands = 12, kMaxExtra = 64, kMaxSlots = kMaxStands + kMaxExtra };   // [gullwater1] extra was 48 (= spots kMaxCars, now 64)
 enum Kind : int { kNone = 0, kBoat, kHeli, kCar, kPlane };
 inline const char* KindName(int k)
 {
@@ -448,7 +448,7 @@ inline int Presence(const Box& b, float margin, bool known, float x, float z, bo
 //  stands (2): the turn goes round those that are running (mask bit i), one update each, so none
 //  starves and no two call the game's spawners in the same update. -1 = nobody is running.
 // ---------------------------------------------------------------------------------------------
-enum : int { kTurnAirport = 0, kTurnDino = 1, kTurnSites = 2, kTurnSpots = 3, kTurnBackrooms = 4, kTurnAnimals = 5, kTurners = 6 };   // [round3] 5 = animals.h   // 3 = spots.h (people, route cars)  [backrooms1] 4 = backrooms.h (statues)
+enum : int { kTurnAirport = 0, kTurnDino = 1, kTurnSites = 2, kTurnSpots = 3, kTurnBackrooms = 4, kTurnAnimals = 5, kTurnFleet = 6, kTurnBarricade = 7, kTurners = 8 };   // [barricade1] 7 = barricade.h (police roadblocks, Notes 113)   // [fleet1] 6 = fleet.h (the boats, Notes 97)   // [round3] 5 = animals.h   // 3 = spots.h (people, route cars)  [backrooms1] 4 = backrooms.h (statues)
 inline int NextTurn(int prev, unsigned mask)
 {
     for (int k = 1; k <= kTurners; ++k)

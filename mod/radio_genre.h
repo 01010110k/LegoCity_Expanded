@@ -768,7 +768,15 @@ inline void ParseM3u(const std::string& text, const std::string& baseDir, std::v
 // ---- the station's music source (spec v1 section 2) --------------------------------------------------
 enum SrcWhy : uint8_t {
     SW_AI, SW_AI_NONE, SW_AI_TOGGLE, SW_LIB_GENRE, SW_LIB_PLAYLIST, SW_LIB_SHORT_TALK, SW_LIB_SHORT_AI, SW_LIB_OFF,
-    SW_SCAN, SW_APP, SW_APP_OFF_LIB, SW_APP_OFF_TALK, SW_TALK, SW_TALK_STATION
+    SW_SCAN, SW_APP, SW_APP_OFF_LIB, SW_APP_OFF_TALK, SW_TALK, SW_TALK_STATION,
+    SW_MY_MUSIC, SW_MY_MUSIC_MIX                       // [mymusic1] the station's My Music folder (mixed with the AI songs)
+};
+
+// [mymusic1] which of the listener's lists a SRC_LIB station's pool is
+enum MyPool : uint8_t {
+    MY_NONE,                       // the genre pool (or the playlist_<id>, SourceOut::overridePool)
+    MY_OWN,                        // My Music\<Station>\ + the All Stations files for it
+    MY_ADD                         // the genre pool + the All Stations files for it (no files of its own)
 };
 
 struct SourceIn
@@ -786,6 +794,10 @@ struct SourceIn
     bool    appOff = false;        // the media session link is unavailable / faulted
     bool    appBound = true;       // an app session is bound (debounced by the thread)
     bool    talkover = false;      // library_talkover (never on Kings Court: its host doesn't talk over music)
+    // [mymusic1] the drop-in folders (<radio root>\My Music): counted after a scan, 0 before
+    int     myOwn = 0;             // files in My Music\<Station>\ (my_music = 1)
+    int     myAll = 0;             // All Stations files for this station (its genre's, or untagged)
+    bool    mixAi = true;          // my_music_mix_ai: under music = ai the folder mixes with the AI songs
 };
 
 struct SourceOut
@@ -794,6 +806,8 @@ struct SourceOut
     bool    genreLines = false, introOver = false;
     bool    overridePool = false;  // LIB from the playlist (folder / .m3u), not the genre
     uint8_t why = SW_AI;
+    uint8_t my = MY_NONE;          // [mymusic1] the pool is (partly) My Music
+    bool    mixAi = false;         // [mymusic1] SRC_LIB that also airs the AI songs, block by block
 };
 
 inline SourceOut ResolveSource(const SourceIn& in)
@@ -803,6 +817,17 @@ inline SourceOut ResolveSource(const SourceIn& in)
     if (in.aiToggle) want = SRC_AI;
     if (want == SRC_AI)
     {
+        // [mymusic1] music = ai (not the Ctrl+Alt+/ toggle, not a station with a playlist_<id>): the My
+        // Music files for the station play too - with its AI songs (my_music_mix_ai = 1) or instead
+        const bool hasList = in.form == PL_FOLDER || in.form == PL_M3U || in.form == PL_SPOTIFY || in.form == PL_WEB;
+        if (!in.aiToggle && !hasList && !in.libOff && in.myOwn + in.myAll > 0)
+        {
+            o.src = SRC_LIB; o.my = MY_OWN;
+            o.mixAi = in.mixAi && in.hasAi;
+            o.why = o.mixAi ? SW_MY_MUSIC_MIX : SW_MY_MUSIC;
+            o.introOver = in.talkover && in.genre != G_KC;
+            return o;
+        }
         o.src = in.hasAi ? SRC_AI : SRC_TALK;
         o.why = in.aiToggle ? SW_AI_TOGGLE : (in.hasAi ? SW_AI : SW_AI_NONE);
         return o;
@@ -811,6 +836,14 @@ inline SourceOut ResolveSource(const SourceIn& in)
     if (in.form == PL_FOLDER || in.form == PL_M3U) { want = SRC_LIB; over = true; }
     else if (in.form == PL_SPOTIFY || in.form == PL_WEB) want = SRC_APP;
     const bool hasList = in.form == PL_FOLDER || in.form == PL_M3U || in.form == PL_SPOTIFY || in.form == PL_WEB;
+    // [mymusic1] a station's own My Music folder works like a playlist_<id> folder (a playlist_<id> line
+    // wins over it): its files and the All Stations files for it, whatever the station's music setting
+    if (!hasList && !in.libOff && in.myOwn > 0)
+    {
+        o.src = SRC_LIB; o.my = MY_OWN; o.why = SW_MY_MUSIC;
+        o.introOver = in.talkover && in.genre != G_KC;
+        return o;
+    }
     if (in.genre == G_TALK && (want == SRC_LIB || want == SRC_APP) && !hasList) { o.src = SRC_TALK; o.why = SW_TALK_STATION; return o; }
     const bool musicGenre = in.genre < 8;
     auto shortFall = [&](uint8_t whyTalk) {
@@ -827,6 +860,15 @@ inline SourceOut ResolveSource(const SourceIn& in)
         {
             o.src = SRC_LIB; o.overridePool = over; o.genreLines = !over && musicGenre; o.introOver = in.talkover && in.genre != G_KC;
             o.why = over ? SW_LIB_PLAYLIST : SW_LIB_GENRE;
+            if (!over && in.myAll > 0) o.my = MY_ADD;    // [mymusic1] the All Stations files join the genre pool
+            return o;
+        }
+        if (!over && in.myAll > 0)
+        {
+            // [mymusic1] the All Stations files are picked by hand: they play even when the genre pool
+            // is short of library_min_tracks (with whatever of the genre pool there is)
+            o.src = SRC_LIB; o.my = MY_ADD; o.genreLines = musicGenre && in.genrePool > 0; o.introOver = in.talkover && in.genre != G_KC;
+            o.why = SW_MY_MUSIC;
             return o;
         }
         shortFall(SW_LIB_SHORT_TALK);
@@ -836,9 +878,10 @@ inline SourceOut ResolveSource(const SourceIn& in)
     {
         if (in.appOff || !in.appBound)
         {
-            if (!in.libOff && !in.scanPending && musicGenre && in.genrePool >= (in.libMin > 0 ? in.libMin : 1))
+            if (!in.libOff && !in.scanPending && musicGenre && (in.genrePool >= (in.libMin > 0 ? in.libMin : 1) || in.myAll > 0))
             {
-                o.src = SRC_LIB; o.genreLines = true; o.introOver = in.talkover && in.genre != G_KC; o.why = SW_APP_OFF_LIB;
+                o.src = SRC_LIB; o.genreLines = in.genrePool > 0; o.introOver = in.talkover && in.genre != G_KC; o.why = SW_APP_OFF_LIB;
+                if (in.myAll > 0) o.my = MY_ADD;
             }
             else { o.src = SRC_TALK; o.why = SW_APP_OFF_TALK; }
             return o;
@@ -848,6 +891,86 @@ inline SourceOut ResolveSource(const SourceIn& in)
     }
     o.src = SRC_TALK; o.why = SW_TALK;
     return o;
+}
+
+// ---- [mymusic1] the drop-in folders: <radio root>\My Music\<Station Name>\ and \All Stations\ ----------
+static const int kMyAll = -2;                      // MyMusicMatch: the All Stations folder
+
+// A station's display name as a folder name: no \ / : * ? " < > | or control characters, no trailing
+// dots or spaces (Windows drops them). UTF-8 in and out. Setup.exe makes the same names.
+inline std::string MyMusicFolderName(const std::string& name)
+{
+    std::string o;
+    for (char ch : name)
+    {
+        const unsigned char c = static_cast<unsigned char>(ch);
+        if (c < 32 || std::strchr("\\/:*?\"<>|", ch)) continue;
+        o += ch;
+    }
+    size_t a = 0;
+    while (a < o.size() && o[a] == ' ') ++a;
+    o = o.substr(a);
+    while (!o.empty() && (o.back() == ' ' || o.back() == '.')) o.pop_back();
+    return o;
+}
+
+// The name without a trailing frequency ("Orbit 99.9" -> "Orbit", "Bright Lights FM" -> "Bright Lights",
+// "Brick Talk" stays): a folder named the short way is found too.
+inline std::string MyMusicShortName(const std::string& name)
+{
+    std::string n = MyMusicFolderName(name);
+    auto lastWord = [&](size_t& at) { size_t e = n.size(); at = n.find_last_of(' '); return at == std::string::npos ? std::string() : n.substr(at + 1, e - at - 1); };
+    for (int pass = 0; pass < 2; ++pass)
+    {
+        size_t at = 0;
+        const std::string w = GenreLower(lastWord(at));
+        if (w.empty()) break;
+        bool num = !w.empty();
+        for (char c : w) if (!((c >= '0' && c <= '9') || c == '.')) num = false;
+        if (num || w == "fm" || w == "am") n = n.substr(0, at);
+        else break;
+        while (!n.empty() && n.back() == ' ') n.pop_back();
+    }
+    return n;
+}
+
+// A My Music subfolder's name -> the station it feeds (index into `names` / `ids`), kMyAll for All
+// Stations ("All Stations" or "All"), -1 for none. Case does not matter; the display name, its short
+// form and the station id all work.
+inline int MyMusicMatch(const std::string& folder, const std::vector<std::string>& names, const std::vector<std::string>& ids)
+{
+    const std::string f = GenreLower(MyMusicFolderName(folder));
+    if (f.empty()) return -1;
+    if (f == "all stations" || f == "all") return kMyAll;
+    for (size_t i = 0; i < names.size(); ++i) if (f == GenreLower(MyMusicFolderName(names[i]))) return static_cast<int>(i);
+    for (size_t i = 0; i < ids.size(); ++i) if (f == GenreLower(ids[i])) return static_cast<int>(i);
+    for (size_t i = 0; i < names.size(); ++i)
+    {
+        const std::string sh = GenreLower(MyMusicShortName(names[i]));
+        if (!sh.empty() && f == sh) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+// The stations an All Stations file plays on: those of its genre tag (a station genre, or both sides
+// of an ambiguous one), else - no tag, or one that settles on no station - every music station.
+// The talk stations (G_TALK) never get them; their own folder is the way to give them music.
+inline void MyAllTargets(const GenreClassifier& g, const std::vector<std::string>& genreValues, const std::vector<uint8_t>& stationGenres,
+                         std::vector<int>& out)
+{
+    out.clear();
+    uint8_t want[2] = { G_NONE, G_NONE };
+    if (!genreValues.empty())
+    {
+        const GenreResult r = ClassifyValues(g, genreValues);
+        if (IsStationCode(r.code)) want[0] = r.code;
+        else if (IsAmb(r.code)) { want[0] = AmbA(r.code); want[1] = AmbB(r.code); }
+    }
+    if (want[0] != G_NONE)
+        for (size_t i = 0; i < stationGenres.size(); ++i)
+            if (stationGenres[i] == want[0] || stationGenres[i] == want[1]) out.push_back(static_cast<int>(i));
+    if (!out.empty()) return;
+    for (size_t i = 0; i < stationGenres.size(); ++i) if (stationGenres[i] != G_TALK) out.push_back(static_cast<int>(i));
 }
 
 inline uint8_t SourceFromName(const char* s, uint8_t def)

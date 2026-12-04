@@ -203,6 +203,40 @@ static void StepAt(View& v, const float pos[3], const Config& cfg, bool on, uint
     ZoneLog(v, cfg, on ? zone : -1, zw, who, idx);
 }
 
+// [rain3] (Notes\78) The engine's rain block, settings +0x358 .. +0x688 (0x330 bytes). The per-frame reset
+// 0x14037C9F0 ZEROES all of it (memset at 0x14037CA96) and the volume blend 0x14037AEA0 adds a volume's
+// block only if that volume has rain on (0x14037B163) - no level has. So the block reached the evaluator
+// holding only the six fields written before: colour (0,0,0,0), box size 0, drop size 0. The drop vertex
+// shader divides by the box size (rain_boxSize, 56dc5e0ce7e84321): nothing could ever show. Here the block
+// gets the engine's own defaults (the constructor 0x140379170, every value below read from its code,
+// offsets relative to +0x358), then the mix's six fields. The texture handles (+0x78 / +0x110 / +0x170)
+// stay null (the files are not in the game; 3Dmigoto's RainTextures.ini supplies t13 / t14 per shader),
+// and the exclusion boxes (+0x1EC, 5 x 0x40) stay zero = none. Rebuilt every frame: nothing accumulates.
+static void WriteEngineRain(uint8_t* s, const wxm::RainOut& ro)
+{
+    uint8_t* b = s + S_RAIN_ON;
+    static const struct { uint16_t off; float v; } kDef[] = {
+        { 0x18, 0.2f },  { 0x20, 1.0f }, { 0x24, 1.0f }, { 0x28, 1.0f }, { 0x2C, 1.0f },        // ?, colour rgba
+        { 0x34, 0.5f },  { 0x3C, 3.0f }, { 0x40, 5.0f }, { 0x44, 3.0f },                          // box size (near)
+        { 0x48, 3.0f },  { 0x4C, 5.0f }, { 0x50, 3.0f },                                          // box size
+        { 0x58, 0.02f }, { 0x5C, 0.05f }, { 0x64, 0.1f }, { 0x68, 3.0f }, { 0x6C, 0.65f }, { 0x70, 0.33f },  // drop width / length ...
+        { 0xC0, 0.1f },  { 0xC4, 1.0f }, { 0xC8, 2.0f }, { 0xCC, 4.0f }, { 0xD0, 3.0f },          // glints
+        { 0xD4, 30.0f }, { 0xD8, 60.0f },
+        { 0xDC, 0.65f }, { 0xE0, 0.3f }, { 0xE4, 0.1f }, { 0xE8, 0.1f },                          // background alphas (the evaluator zeroes them: no sheet texture)
+        { 0xEC, 5.0f },  { 0xF0, 10.0f }, { 0xF4, 25.0f }, { 0xF8, 60.0f },                       // cylinder radii
+        { 0xFC, 25.0f }, { 0x100, 40.0f }, { 0x104, 1.0f }, { 0x108, 2.0f },
+        { 0x15C, 0.5f }, { 0x160, 1.0f }, { 0x164, 0.085f }, { 0x168, 20.0f },                    // splash size, anim 0.085 s, count 20
+    };
+    for (const auto& d : kDef) At<float>(b, d.off) = d.v;
+    At<int32_t>(b, 0x16C) = 1;
+    At<uint8_t>(b, 0x00) = 1;
+    At<float>(s, S_RAIN_DENSITY) = ro.density;
+    At<float>(s, S_RAIN_FGALPHA) = ro.fgAlpha;
+    At<float>(s, S_RAIN_SPLASHALPHA) = ro.splashAlpha;
+    At<float>(s, S_RAIN_SPEED) = ro.speed;
+    for (int k = 0; k < 3; ++k) At<float>(s, S_RAIN_DIR + 4 * k) = ro.dir[k];
+}
+
 // ---- the hook's work: one view, this frame ---------------------------------------------------------
 static void ViewFrame(void* view, uint8_t* s, const Config& cfg, bool on, uint32_t now)
 {
@@ -299,15 +333,7 @@ static void ViewFrame(void* view, uint8_t* s, const Config& cfg, bool on, uint32
     }
     // ---- the engine's own rain stage (experimental) ----
     const wxm::RainOut ro = wxm::MapRain(v->cur, p, v->rain);
-    if (ro.write && ro.on)
-    {
-        At<uint8_t>(s, S_RAIN_ON) = 1;
-        At<float>(s, S_RAIN_DENSITY) = ro.density;
-        At<float>(s, S_RAIN_FGALPHA) = ro.fgAlpha;
-        At<float>(s, S_RAIN_SPLASHALPHA) = ro.splashAlpha;
-        At<float>(s, S_RAIN_SPEED) = ro.speed;
-        for (int k = 0; k < 3; ++k) At<float>(s, S_RAIN_DIR + 4 * k) = ro.dir[k];
-    }
+    if (ro.write && ro.on) WriteEngineRain(s, ro);              // [rain3] the whole block, not six fields of a zeroed one
     if (cfg.weather_log && now - v->logAt > 5000)
     {
         v->logAt = now;

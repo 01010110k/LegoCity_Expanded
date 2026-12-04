@@ -570,4 +570,54 @@ inline void Bind(VoiceBook& vb, uint64_t key, int voice, float now)
     vb.key[slot] = key; vb.voice[slot] = static_cast<int8_t>(voice); vb.seen[slot] = now;
 }
 
+// ---- the once-a-minute status line (2026-11-28, Notes 62 §11) ----------------------------------------------
+//  npc_glue.h counts each try (what asked for a line) and how it ended; every `every` s one line with the
+//  tries, the lines said and the top refusal. Cost: two adds per try, one Log a minute.
+enum BarkTry : uint8_t { BT_GREET, BT_BUMP, BT_REMARK, BT_REACT, BT_CHAT, BT_SPOT, BT_OTHER, BT_COUNT };
+static const char* const kBarkTryName[BT_COUNT] = { "greet", "bump", "remark", "react", "chat", "spot", "other" };
+enum BarkWhy : uint8_t { BW_SAID, BW_NOBODY, BW_NOCAT, BW_INAUDIBLE, BW_STORY, BW_MIXER, BW_BUDGET, BW_NOLINE, BW_PLAYFAIL, BW_COUNT };
+static const char* const kBarkWhyName[BW_COUNT] = {
+    "said", "nobody near to say it", "category not in the table", "too far to hear", "the game's own dialogue playing",
+    "mixer busy / radio / cutscene", "budget spent", "no line of it loaded (or none fits)", "the playback refused it" };
+struct Diag
+{
+    float t = 0.0f;
+    int   tries[BT_COUNT] = {};
+    int   why[BW_COUNT] = {};
+    int   scans = 0, lastFound = 0;      // crowd scans; people found by the last one
+};
+inline void DiagTry(Diag& d, uint8_t what, uint8_t why)
+{
+    if (what < BT_COUNT) ++d.tries[what];
+    if (why < BW_COUNT) ++d.why[why];
+}
+inline const char* DiagTop(const Diag& d)
+{
+    int best = 0; const char* top = nullptr;                    // "nobody near" only when nothing else refused
+    for (int i = BW_NOBODY + 1; i < BW_COUNT; ++i) if (d.why[i] > best) { best = d.why[i]; top = kBarkWhyName[i]; }
+    return top ? top : d.why[BW_NOBODY] > 0 ? kBarkWhyName[BW_NOBODY] : nullptr;
+}
+inline bool DiagDue(Diag& d, float dt, float every = 60.0f)
+{
+    if (dt > 0.0f && dt < 1.0f) d.t += dt;
+    return d.t >= every;
+}
+// The line (without the "npc: " prefix), then the counters start over.
+inline int DiagLine(Diag& d, char* buf, int cap, int loaded, int maxLoaded, const char* route, int playedHour)
+{
+    int tries = 0; for (int i = 0; i < BT_COUNT; ++i) tries += d.tries[i];
+    const char* top = DiagTop(d);
+    const int n = std::snprintf(buf, cap,
+        "status %.0f s - %d tries (greet %d, bump %d, remark %d, react %d, chat %d, spot %d, other %d), %d said (%d in the last hour); "
+        "refused: nobody %d, too far %d, game dialogue %d, mixer %d, budget %d, not loaded %d, no category %d, playback %d; "
+        "%d scans, last found %d; %d/%d banks loaded, route %s; top refusal: %s",
+        d.t, tries, d.tries[BT_GREET], d.tries[BT_BUMP], d.tries[BT_REMARK], d.tries[BT_REACT], d.tries[BT_CHAT], d.tries[BT_SPOT],
+        d.tries[BT_OTHER], d.why[BW_SAID], playedHour, d.why[BW_NOBODY], d.why[BW_INAUDIBLE], d.why[BW_STORY], d.why[BW_MIXER],
+        d.why[BW_BUDGET], d.why[BW_NOLINE], d.why[BW_NOCAT], d.why[BW_PLAYFAIL], d.scans, d.lastFound, loaded, maxLoaded,
+        route ? route : "?", top ? top : "none");
+    Diag fresh;
+    d = fresh;
+    return n;
+}
+
 }  // namespace npcv

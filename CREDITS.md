@@ -1,4 +1,4 @@
-# Credits and licences - LegoCity Expanded 0.1.2
+# Credits and licences - LegoCity Expanded 0.2.0
 
 ## The mod
 - Code, world building, settings and tools: Victor Knai. MIT licence (`LICENSE`) for the mod's own code.
@@ -13,7 +13,7 @@
 - **3Dmigoto** (below): GPL v3, shipped unchanged.
 
 ## LEGO set models (LDraw.org Official Model Repository, CCAL 2.0)
-Some buildings are adaptations of LDraw models of official LEGO sets, built from real parts at true brick size and changed for the game. Each model file states "Redistributable under CCAL version 2.0". Models and authors:
+Some buildings and models are adaptations of LDraw models of official LEGO sets, built from real parts at true brick size and changed for the game. Each model file states "Redistributable under CCAL version 2.0". Models and authors:
 
 - 7997 Train Station  (7997-1.mpd)
     - model author: Marc Giraudet [Mad_Marc]  - 10 of 10 sub-files
@@ -114,6 +114,10 @@ Some buildings are adaptations of LDraw models of official LEGO sets, built from
 - 6970 Beta-1 Command Base  (6970-1.mpd, https://library.ldraw.org/library/omr/6970-1.mpd)
     - model author: Willy Tschager [Holly-Wood]  - 14 of 15 sub-files
     - model author: Holly-Wood  - 1 of 15 sub-files: 6970 - spacecraft - engine.ldr
+- 21325 Medieval Blacksmith  (21325-1.mpd, https://library.ldraw.org/library/omr/21325-1.mpd)
+    - model author: Vincent Messenet [Cheenzo]
+- 10184 Town Plan  (10184-1.mpd, https://library.ldraw.org/library/omr/10184-1.mpd)
+    - model author: Marc Giraudet [Mad_Marc]
 
 ## LDraw parts library
 Brick geometry comes from the LDraw parts library (www.ldraw.org), by the LDraw contributors, used under the LDraw Contributor Agreement licences (CC BY 2.0 / CC BY 4.0). The licence texts are included as `licenses\LDraw-CAlicense.txt` and `licenses\LDraw-CAlicense4.txt`.

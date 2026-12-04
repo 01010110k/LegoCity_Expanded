@@ -37,7 +37,7 @@
 
 namespace wxm {
 
-enum : int { kMaxZones = 24, kMaxSubs = 64 };
+enum : int { kMaxZones = 24, kMaxSubs = 64, kMaxSnows = 8 };
 enum Rain : int { rOff = 0, rDrizzle, rRain, rStorm, kRains };
 // [weather] rain = 4: "Changing" - the weather everywhere comes and goes by itself (ChangingMix). Only for the
 // player's own setting; a zone's rain is still one of the four above (kRains is what zone lines may name).
@@ -163,12 +163,19 @@ struct Sub
     float x, z, radius, falloff;
     int   kind, zone;
 };
+// [summit1 2026-11-30] snowfall: a place and a HEIGHT band - none below ymin, full from yfull up (Notes 101)
+struct Snow
+{
+    char  name[40];
+    float x, z, radius, falloff, ymin, yfull, strength;
+};
 struct Table
 {
     Zone zones[kMaxZones]; int nZones;
     Sub  subs[kMaxSubs];   int nSubs;
     bool zoneOpen;
     int  bad, firstBadLine; char firstBad[96];
+    Snow snows[kMaxSnows]; int nSnows;           // [summit1] snow, <name>, <x>, <z>, <radius>, <falloff>, <ymin>, <yfull>, <strength>
 };
 
 namespace detail {
@@ -282,7 +289,24 @@ inline int ParseLine(const char* line, Table& d, const char** why)
         ++z.nSub;
         return 0;
     }
-    *why = "a line starts with zone or sub";
+    if (_stricmp(f[0], "snow") == 0)                                   // [summit1]
+    {
+        if (n < 9) { *why = "snow needs: name, x, z, radius, falloff, ymin, yfull, strength"; return 2; }
+        if (d.nSnows >= kMaxSnows) { *why = "too many snow lines"; return 2; }
+        if (!NameOk(f[1], sizeof(d.snows[0].name))) { *why = "a snow line needs a plain name"; return 2; }
+        float w[7] = {};
+        for (int i = 0; i < 7; ++i) if (!Num(f[2 + i], w[i])) { *why = "x, z, radius, falloff, ymin, yfull, strength must be numbers"; return 2; }
+        if (!PlaceOk(w[0], w[1], w[2], w[3])) { *why = "x, z within 5000; radius 1..2000; falloff 0..2000"; return 2; }
+        if (!(w[5] > w[4]) || w[4] < -100.0f || w[5] > 1000.0f) { *why = "yfull must be above ymin (both -100..1000)"; return 2; }
+        if (w[6] < 0.0f || w[6] > 1.0f) { *why = "strength must be 0..1"; return 2; }
+        d.zoneOpen = false;
+        Snow sn = {};
+        strcpy_s(sn.name, f[1]);
+        sn.x = w[0]; sn.z = w[1]; sn.radius = w[2]; sn.falloff = w[3]; sn.ymin = w[4]; sn.yfull = w[5]; sn.strength = w[6];
+        d.snows[d.nSnows++] = sn;
+        return 0;
+    }
+    *why = "a line starts with zone, sub or snow";
     return 2;
 }
 
@@ -329,6 +353,19 @@ inline float Weight(float px, float pz, float cx, float cz, float radius, float 
     return Smooth(1.0f - (d - radius) / falloff);
 }
 inline float ZoneWeight(const Zone& z, float px, float pz) { return Weight(px, pz, z.x, z.z, z.radius, z.falloff); }
+// [summit1] how hard it snows at a point, 0..1: the strongest snow line (reach x height band x strength)
+inline float SnowAt(const Table& t, float px, float py, float pz)
+{
+    float s = 0.0f;
+    for (int i = 0; i < t.nSnows && i < kMaxSnows; ++i)
+    {
+        const Snow& n = t.snows[i];
+        const float h = Smooth((py - n.ymin) / (n.yfull - n.ymin));
+        const float v = n.strength * h * Weight(px, pz, n.x, n.z, n.radius, n.falloff);
+        if (Fin(v) && v > s) s = v;
+    }
+    return Clamp01(s);
+}
 
 // How weird it is at a place of a zone, 0..1: its subs' kinds (odd 0.5, weird 1) by their own
 // weights, the strongest winning. (0 outside every sub; the caller multiplies the zone's weight in.)

@@ -15,6 +15,8 @@
 #include <windows.h>
 #include <unknwn.h>   // LEAN_AND_MEAN strips COM, but the dinput8 exports speak REFIID/LPUNKNOWN
 #include "levelslots.h"   // the engine's level table: 0x800 -> 0x1000 slots, before any game code runs (Notes 74)
+#include "charslots.h"    // [chars1] the character-definition registry: 0x400 -> 0x800 definitions (Notes 80)
+#include "avoidslots.h"    // [avoid128] the AI avoidance table: 64 -> 128 places ([traffic] avoid_places, Notes 115)
 
 static HMODULE g_real = nullptr;
 
@@ -130,6 +132,20 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, LPVOID)
             if (r < 0) v[k++] = '-';
             v[k++] = static_cast<char>('0' + a % 10);
             SetEnvironmentVariableA("LCU_LEVEL_SLOTS", v);
+        }
+        {
+            // [chars1] character definitions 0x400 -> 0x800 (code immediates only; Notes 80). Result to lcudrive.
+            const int r = cslots::Apply(inst);
+            char v[8] = { 0 }; int k = 0, a = r < 0 ? -r : r;
+            if (r < 0) v[k++] = '-';
+            v[k++] = static_cast<char>('0' + a % 10);
+            SetEnvironmentVariableA("LCU_CHAR_SLOTS", v);
+        }
+        {
+            // [avoid128] the AI avoidance table 64 -> 128 places, before the system is built (Notes 115 section 7).
+            // LCU_AVOID_PLACES: 128 applied, 64 stock by the ini, -2 not this exe / too late, -3 no memory near, -4 write failed
+            const int r = aslots::Apply(inst);
+            SetEnvironmentVariableA("LCU_AVOID_PLACES", r == 1 ? "128" : r == -1 ? "64" : r == -3 ? "-3" : r == -4 ? "-4" : "-2");
         }
         LoadRealDinput8();
         if (!g_real) return FALSE;   // no real dinput8 means no input; fail the load loudly

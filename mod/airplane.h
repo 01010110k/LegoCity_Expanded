@@ -72,6 +72,7 @@
 // =============================================================================================
 #pragma once
 #include "plane_model.h"
+#include "planefx_model.h"              // [planefx1] what a flown plane publishes for its sound and trails (pure; Notes 105)
 
 namespace fw {
 
@@ -946,6 +947,7 @@ static void Post(void* veh, int player, const float lv0[3], const float av0[3], 
         if (cfg.airplane_stall_horn && now - g_hornT > 1500) { g_hornT = now; InterlockedExchange(&g_horn, 1); }
     }
     if (cfg.airplane_engine_rpm) EngineRpm(veh, out.spool);
+    { float ip[3]; for (int k = 0; k < 3; ++k) ip[k] = At<float>(inst, eng::INST_POS + 4 * k); pfxm::Put(player, veh, s.def, ip, in, out, g.mode == kAir, g.gear.up != 0, speed, now); }   // [planefx1] this frame, for planefx.h
     if (telemetry) Telemetry(veh, player, in, out, pos);
 }
 

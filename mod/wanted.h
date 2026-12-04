@@ -912,6 +912,7 @@ static void NotYours(int c, uint8_t* ud)
 // Your crashes and punches, for the ambient life (life.h: onlookers, a scattering crowd), whether or
 // not crimes count right now. Kind: 1 you ran someone over, 2 a crash, 3 a wreck.
 static volatile uint32_t g_incidentMs = 0, g_punchMs = 0;
+static volatile int      g_incidentBy = 0, g_punchBy = 0;   // whose (0 player 1, 1 player 2): life / npc react round them
 static volatile LONG     g_incidentKind = 0;
 
 // ---------------------------------------------------------------------------------------------
@@ -993,6 +994,7 @@ static int CrowdShotBy(uint8_t* hook)
 static void OnCrowdShot(int by)                            // a pedestrian took the shot
 {
     AsPlayer as(by & 1);
+    g_punchBy = g_sus & 1;
     g_punchMs = GetTickCount() | 1u;                       // the crowd near you scatters too (life.h)
     if (g_crimesOn) AddCrime(cShootPerson, 800);
 }
@@ -1043,6 +1045,7 @@ static void OnVehicleEvent(void* ev, void* payload)
     if ((e == EV_DESTROYED || e == EV_HIT_TRAFFIC || e == EV_HIT_AIVEH || e == EV_HIT_KRAWLIE) && YourVehicleEvent(ud))
     {
         g_incidentKind = e == EV_HIT_KRAWLIE ? 1 : e == EV_DESTROYED ? 3 : 2;
+        g_incidentBy = g_sus & 1;
         g_incidentMs = GetTickCount() | 1u;
     }
     if (!g_crimesOn || !Me().counts) return;
@@ -1162,6 +1165,7 @@ static void OnCrowdPunch(uint8_t* hook)
     }
     if (by < 0) return;
     AsPlayer as(by);
+    g_punchBy = g_sus & 1;
     g_punchMs = GetTickCount() | 1u;                                   // the crowd scatters (life.h)
     if (g_crimesOn) AddCrime(cPunch, 600);
 }

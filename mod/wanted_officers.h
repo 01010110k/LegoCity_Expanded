@@ -445,13 +445,19 @@ static const char* ModelOf(void* veh, char* buf, int cap)
 // ---- the walking cops ---------------------------------------------------------------------------
 // The krawlie manager (0x14002F1F0 on the world) lists its zones at +0xE0 (next +8, name +0x78);
 // each zone's pool: base +0x38, stride +0x40, count +0x44. A krawlie: position +0xB0, flags +0xD2
-// (bit 0 going, 0xC riding), its character def's name at [[k+0xD8]+0x370]+0x20.
+// (bit 0 going, 0xC riding), its KrawlieType record at [k+0xD8]+0x370 (Notes 90 §6.1): +0x10 the CharDef
+// name ("NPC_CitizenMale01", "NPC_Cop05"), +0x20 the MechCharDef name - set for one stock type in 170
+// (Miner_Pickaxe -> Miner_Miner01) and the def the krawlie -> character turn prefers (0x1406A3D10).
+// 2026-11-28: this read +0x20 only, so it was null for every ordinary pedestrian (life cast only miners,
+// the npc scans found nobody, wanted counted 0 cops). Now: the MechCharDef if set, else the CharDef.
 static const char* KrawlieDefName(uint8_t* k)
 {
-    uint8_t* m = At<uint8_t*>(k, 0xD8);
+    uint8_t* m = PtrOk(k) ? At<uint8_t*>(k, 0xD8) : nullptr;
     uint8_t* d = PtrOk(m) ? At<uint8_t*>(m, 0x370) : nullptr;
-    const char* n = PtrOk(d) ? At<const char*>(d, 0x20) : nullptr;
-    return PtrOk(n) ? n : nullptr;
+    if (!PtrOk(d)) return nullptr;
+    const char* n = At<const char*>(d, 0x20);
+    if (!PtrOk(n) || !*n) n = At<const char*>(d, 0x10);
+    return PtrOk(n) && *n ? n : nullptr;
 }
 
 static uint8_t* NearestCopKrawlie(void* level, const float p[3], float range, float* dOut)

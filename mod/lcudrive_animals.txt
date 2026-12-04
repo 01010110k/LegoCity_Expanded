@@ -66,3 +66,28 @@ herd, West Docks pier gulls, Creature, Seagull, 5, -782.7, 1.09, 209.0, 2.0, per
 herd, West Docks long pier gulls, Creature, Seagull, 4, -826.5, 1.04, 240.5, 2.5, perch_flyoff
 herd, West Docks shore gulls, Creature, Seagull, 3, -800.5, 1.17, 277.0, 3.0, perch_flyoff
 herd, West Docks pigeons, Creature, Pigeon, 4, -776.5, 1.85, 343.5, 2.5, perch_flyoff
+
+# --- sw2: Saltwind Downs overhaul (World/saltwind2/life.py): goats in Highfold and on the downs (the game has no sheep), gulls on the cliffs, rabbits, crows
+herd, Highfold goats, Creature, Goat, 4, -288.0, 17.40, -201.0, 3.0, idle_paddock
+herd, Downs goats, Creature, Goat, 4, -300.0, 17.90, -175.0, 12, graze
+herd, Maidens rabbits, Creature, Rabbit, 4, -303.0, 16.93, -101.0, 10, graze
+herd, Ridge rabbits, Creature, Rabbit, 3, -286.0, 18.66, -112.0, 10, graze
+herd, Gull Point gulls, Creature, Seagull, 5, -285.5, 7.57, -272.0, 4, perch_flyoff
+herd, Salt pans gulls, Creature, Seagull, 4, -404.0, 0.17, -56.5, 5, perch_flyoff
+herd, Lagoon ducks, Creature, Duck, 3, -422.0, -0.87, -64.0, 4, graze_shy
+herd, Ruin crows, Creature, Crow, 3, -384.0, 11.76, -154.0, 4, perch_flyoff
+herd, Campsite dog, Creature, Dog, 1, -294.0, 10.75, -233.0, 4, wander_night
+herd, Keeper's chickens, Creature, Chicken, 3, -298.7, 10.11, -260.1, 2, peck
+
+# --- summit1 beauty1 (2026-11-30, Notes 101): Frostcap Peak and the new north / west coast (World/summit/life_summit.py)
+herd, Frostcap goats, Creature, Goat, 4, -851.0, 98.30, 901.5, 14.0, graze
+herd, Frostcap high goats, Creature, Goat, 3, -981.0, 107.93, 996.5, 12.0, graze_shy
+herd, Frostcap rabbits, Creature, Rabbit, 4, -711.0, 20.65, 978.0, 12.0, graze
+herd, Frostcap crows, Creature, Crow, 3, -908.0, 164.24, 959.5, 6.0, perch_flyoff
+herd, Frostcap Strand gulls, Creature, Seagull, 5, -685.9, 4.00, 1196.5, 8.0, perch_flyoff
+herd, Gullwater gulls, Creature, Seagull, 4, -1214.2, 2.62, 862.2, 6.0, perch_flyoff
+herd, Gullwater crabs, Creature, Crab, 3, -1216.0, 2.02, 850.6, 2.5, scuttle
+herd, Gullwater chickens, Creature, Chicken, 4, -1183.0, 4.41, 854.2, 1.5, peck
+herd, Gullwater cat, Creature, Cat, 1, -1194.0, 3.37, 862.0, 3.0, wander_night
+herd, Gullwater dog, Creature, Dog, 1, -1201.0, 2.48, 857.5, 3.0, dash
+herd, North Strand camp dog, Creature, Dog, 1, -1035.5, 3.58, 1220.5, 4.0, dash

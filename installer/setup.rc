@@ -1,7 +1,8 @@
 #include <winver.h>
+#include "version.h"
 1 VERSIONINFO
-FILEVERSION 0,1,0,0
-PRODUCTVERSION 0,1,0,0
+FILEVERSION LCU_VERSION_COMMA
+PRODUCTVERSION LCU_VERSION_COMMA
 FILEOS VOS_NT_WINDOWS32
 FILETYPE VFT_APP
 BEGIN
@@ -9,10 +10,12 @@ BEGIN
   BEGIN
     BLOCK "040904B0"
     BEGIN
-      VALUE "FileDescription", "Mod installer for LEGO City Undercover (unofficial, free)"
-      VALUE "ProductName", "LCUMod Setup"
-      VALUE "FileVersion", "0.1.0"
-      VALUE "ProductVersion", "0.1.0"
+      VALUE "CompanyName", "LegoCity Expanded"
+      VALUE "FileDescription", "LegoCity Expanded Setup - installer for a free, unofficial LEGO City Undercover mod"
+      VALUE "ProductName", "LegoCity Expanded"
+      VALUE "FileVersion", LCU_VERSION_STR
+      VALUE "ProductVersion", LCU_VERSION_STR
+      VALUE "InternalName", "Setup"
       VALUE "OriginalFilename", "Setup.exe"
       VALUE "LegalCopyright", "MIT licence. Not affiliated with the LEGO Group, TT Games or Warner Bros."
     END

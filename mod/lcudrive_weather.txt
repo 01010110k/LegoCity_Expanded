@@ -19,3 +19,6 @@ sub,  water house, -113.2, 841.4, 3, 4, weird
 sub,  playground, -117.9, 836.9, 3, 4, weird
 sub,  chairs, -126.35, 803.35, 3.5, 4, weird
 sub,  phone box, -98.6, 858, 2, 4, weird
+# summit1 (Notes 101): the mountain's top - cold grey light and a light fog round the upper mountain; snowfall from y 100, full from y 122
+zone, Summit, -915, 955, 90, 70, light, off, 0.45, 0.80, 0.86, 0.95
+snow, Summit snowfall, -915, 955, 120, 60, 100, 122, 1.0

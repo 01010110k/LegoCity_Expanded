@@ -20,6 +20,7 @@
 //  change (yaw inertia, angular damping) are saved on entry and restored on exit/disable.
 // =============================================================================================
 #pragma once
+#include "offroad_model.h"              // [offroad1] loose ground: off-road vehicles keep their grip (Notes 116)
 
 namespace mdl {
 
@@ -246,6 +247,9 @@ struct CarState
     // transient yaw damper
     float     yawSlow;
     float     hbHold;             // seconds since the handbrake was last held (damper stays off)
+    bool      offroad;            // [offroad1] an off-road vehicle ([offroad] vehicles / add, by model name)
+    int       logLoose;           // [offroad1] the front-left tyre was on loose ground at the last log line (-1 = none yet)
+    uint32_t  logFrame;           // [offroad1] ... and when (g_frame)
 };
 
 // internal shape constants (kept out of the ini on purpose; the harness sweeps them)
@@ -475,6 +479,7 @@ static float FrameUpdate(void* veh, const Config& cfg)
         std::memset(&c, 0, sizeof(c));
         c.veh = veh; c.body = s.body;
         DeriveParams(s, cfg, c.p);
+        c.offroad = offr::IsOffroad(offr::Cur(), g_modelName); c.logLoose = -1;   // [offroad1]
         c.ok = true;
         c.gear = 1;
         c.driftPow = 1.0f;
@@ -483,6 +488,7 @@ static float FrameUpdate(void* veh, const Config& cfg)
         for (int i = 0; i < s.nw; ++i) c.load[i] = s.mass * 9.8f / s.nw;
         Log(">>> lcudrive now driving %s\n", g_modelName);
         LogParams(c.p);
+        if (offr::Cur().enable) Log("    offroad1: %s = %s\n", g_modelName, c.offroad ? "off-road vehicle (loose ground grips)" : "road car");
     }
     const CarParams& p = c.p;
     const float dt = Clampf(IsFin(s.dt) ? s.dt : 0.0166f, 0.001f, 0.05f);
@@ -777,17 +783,32 @@ static void WheelConstraint(void* wheel, const Config& cfg)
     const float gNorm = c.gEff > 2.0f ? c.gEff : 9.8f;
     float mu = (p.aLat / gNorm) * p.gripBase[i] / 1.08f;
     mu *= p.front[i] ? (0.97f - 0.3f * cfg.balance) : (1.05f + 0.3f * cfg.balance);
+    bool loose = false;                // [offroad1] this tyre is on loose ground ([offroad] surfaces)
     if (c.loadAvg > 1.0f) mu *= Clampf(1.0f - 0.12f * (N / c.loadAvg - 1.0f), 0.75f, 1.12f);  // load sensitivity
     {
         const int sid = At<int>(wheel, eng::WHL_SURFACE);
-        if (sid >= 0 && sid < 64)
+        if (sid >= 0 && sid < offr::kSlots)   // [offroad1] veh+0x3E0 has 24 slots, one per Dyno material (was < 64)
         {
             void* sf = At<void*>(c.veh, eng::VEH_SURFACES + 8 * sid);
             void* sf2 = PtrOk(sf) ? At<void*>(sf, 0x10) : nullptr;
             if (PtrOk(sf2))
             {
                 const float g = At<float>(sf2, 0x28);
-                if (IsFin(g) && g > 0.0f) mu *= Clampf(g, 0.3f, 1.2f);
+                if (IsFin(g) && g > 0.0f)
+                {
+                    // [offroad1] loose ground gives back a share of the grip it takes (offroad_model.h, Notes 116)
+                    const offr::Params& orp = offr::Cur();
+                    loose = offr::IsLoose(orp, g, sid);
+                    const float ge = offr::SurfaceGrip(orp, g, sid, c.offroad);
+                    mu *= Clampf(ge, 0.3f, 1.2f);
+                    if (i == 0 && orp.log && orp.enable && (loose ? 1 : 0) != c.logLoose && g_frame - c.logFrame > 120)
+                    {
+                        if (loose || c.logLoose == 1)
+                            Log("    offroad1: %s %s %s: grip x%.2f%s%.2f\n", g_modelName, loose ? "on" : "back on firm ground,",
+                                offr::MatName(sid), g, loose ? " -> x" : " = x", ge);
+                        c.logLoose = loose ? 1 : 0; c.logFrame = g_frame;
+                    }
+                }
             }
         }
     }
@@ -859,7 +880,8 @@ static void WheelConstraint(void* wheel, const Config& cfg)
     const float u = longEll / (FmaxL > 1.0f ? FmaxL : 1.0f);
     float latPeak = Fmax * std::sqrt(Clampf(1.0f - u * u, 0.04f, 1.0f));
     if (spinning) latPeak *= 0.4f;
-    const float slideRatio = 1.0f - (p.front[i] ? g_tune.dropF : g_tune.dropR) * cfg.breakaway;
+    const float slideRatio = 1.0f - (p.front[i] ? g_tune.dropF : g_tune.dropR) * cfg.breakaway *
+                             offr::BreakawayK(offr::Cur(), loose, c.offroad);   // [offroad1] 1 except off-road on loose ground
     const float latSlide = latPeak * slideRatio;
     const float Freq = visc * std::fabs(vLat);
     if (hb) c.slide[i] = true;

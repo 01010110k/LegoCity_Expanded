@@ -10,8 +10,8 @@
 namespace sl {
 
 struct Lamp { float x, y, z; uint16_t row; uint8_t kind, cls; };
-static const int      kLampCount    = 1183;
-static const uint32_t kLampChecksum = 0xA867465Au;
+static const int      kLampCount    = 1226;
+static const uint32_t kLampChecksum = 0x9BC00A1Bu;
 static const int      kLampFixtures = 79;   // rows with kind >= 5
 
 static const Lamp kLamps[kLampCount] = {
@@ -1198,6 +1198,49 @@ static const Lamp kLamps[kLampCount] = {
     { -134.90f, 11.81f, 310.28f, 1238, 4, 2 },   // Chinese_Lamp_Post wi_forest_1004
     { -129.91f, 10.36f, 328.66f, 1239, 4, 2 },   // Chinese_Lamp_Post wi_forest_1004
     { -129.78f, 11.17f, 318.83f, 1240, 4, 2 },   // Chinese_Lamp_Post wi_forest_1004
+    { -1203.00f, 3.09f, 860.00f, 1241, 3, 1 },   // Lampost_04 gullwater
+    { -1194.00f, 3.90f, 857.10f, 1242, 3, 1 },   // Lampost_04 gullwater
+    { -1186.00f, 4.73f, 860.90f, 1243, 3, 1 },   // Lampost_04 gullwater
+    { -1178.00f, 5.53f, 857.10f, 1244, 3, 1 },   // Lampost_04 gullwater
+    { -1170.00f, 6.58f, 860.90f, 1245, 3, 1 },   // Lampost_04 gullwater
+    { -1162.00f, 7.65f, 857.10f, 1246, 3, 1 },   // Lampost_04 gullwater
+    { -1154.00f, 9.20f, 860.90f, 1247, 3, 1 },   // Lampost_04 gullwater
+    { -1146.00f, 9.70f, 857.10f, 1248, 3, 1 },   // Lampost_04 gullwater
+    { 169.90f, 33.23f, -163.03f, 1249, 3, 1 },   // Lampost_04 rooftops_pool
+    { 180.03f, 33.23f, -163.03f, 1250, 3, 1 },   // Lampost_04 rooftops_pool
+    { 169.90f, 33.23f, -152.89f, 1251, 3, 1 },   // Lampost_04 rooftops_pool
+    { 180.03f, 33.23f, -152.89f, 1252, 3, 1 },   // Lampost_04 rooftops_pool
+    { 170.12f, 32.75f, -170.88f, 1253, 3, 1 },   // Lampost_04 rooftops_pool
+    { 179.88f, 32.75f, -170.88f, 1254, 3, 1 },   // Lampost_04 rooftops_pool
+    { 161.37f, 27.89f, -164.08f, 1255, 3, 1 },   // Lampost_04 rooftops_zeng
+    { 163.66f, 27.89f, -164.08f, 1256, 3, 1 },   // Lampost_04 rooftops_zeng
+    { 162.44f, 27.89f, -159.50f, 1257, 3, 1 },   // Lampost_04 rooftops_zeng
+    { 166.10f, 27.89f, -155.69f, 1258, 3, 1 },   // Lampost_04 rooftops_zeng
+    { 159.69f, 27.89f, -157.98f, 1259, 3, 1 },   // Lampost_04 rooftops_zeng
+    { 159.31f, 28.02f, -159.58f, 1260, 3, 1 },   // Lampost_04 rooftops_zeng
+    { 162.97f, 28.02f, -151.20f, 1261, 3, 1 },   // Lampost_04 rooftops_zeng
+    { 161.75f, 37.57f, -208.38f, 1262, 3, 1 },   // Lampost_04 rooftops_rest
+    { 158.67f, 37.52f, -213.22f, 1263, 3, 1 },   // Lampost_04 rooftops_rest
+    { 164.76f, 37.52f, -213.22f, 1264, 3, 1 },   // Lampost_04 rooftops_rest
+    { 158.67f, 37.52f, -205.14f, 1265, 3, 1 },   // Lampost_04 rooftops_rest
+    { 164.76f, 37.52f, -205.14f, 1266, 3, 1 },   // Lampost_04 rooftops_rest
+    { 140.14f, 25.10f, -238.99f, 1267, 3, 1 },   // Lampost_04 rooftops_heli
+    { 148.07f, 25.10f, -231.07f, 1268, 3, 1 },   // Lampost_04 rooftops_heli
+    { 152.34f, 25.18f, -236.25f, 1269, 3, 1 },   // Lampost_04 rooftops_heli
+    { 149.48f, 25.77f, -238.95f, 1270, 3, 1 },   // Lampost_04 rooftops_heli
+    { 149.48f, 25.77f, -231.33f, 1271, 3, 1 },   // Lampost_04 rooftops_heli
+    { 155.88f, 25.77f, -238.95f, 1272, 3, 1 },   // Lampost_04 rooftops_heli
+    { 155.69f, 27.04f, -124.98f, 1273, 3, 1 },   // Lampost_04 rooftops_club
+    { 153.44f, 27.82f, -127.22f, 1274, 3, 1 },   // Lampost_04 rooftops_club
+    { 157.94f, 27.82f, -127.22f, 1275, 3, 1 },   // Lampost_04 rooftops_club
+    { 153.44f, 27.82f, -122.73f, 1276, 3, 1 },   // Lampost_04 rooftops_club
+    { 157.94f, 27.82f, -122.73f, 1277, 3, 1 },   // Lampost_04 rooftops_club
+    { 90.85f, 26.55f, 280.34f, 1278, 3, 1 },   // Lampost_04 rooftops_cine
+    { 96.94f, 26.55f, 280.34f, 1279, 3, 1 },   // Lampost_04 rooftops_cine
+    { 90.85f, 26.55f, 285.98f, 1280, 3, 1 },   // Lampost_04 rooftops_cine
+    { 96.94f, 26.55f, 285.98f, 1281, 3, 1 },   // Lampost_04 rooftops_cine
+    { 94.96f, 26.55f, 275.31f, 1282, 3, 1 },   // Lampost_04 rooftops_cine
+    { 99.38f, 26.55f, 276.83f, 1283, 3, 1 },   // Lampost_04 rooftops_cine
 };
 
 } // namespace sl

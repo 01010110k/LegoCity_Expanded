@@ -8,6 +8,7 @@
 //               player's OWN LEGOLCUR_DX11.exe (mapped at its preferred base, as Tools\lz2k_harness does)
 //   Pak         the payload archive (.lcupak, optionally split into .001 .002 ... parts)
 //   Recipe      rebuilds PATCH.DAT from the player's GAME*.DAT + the recipe (copy / add / xdiff ops)
+//   TaxiAtlas   builds Mods\TaxiUI\taxiui.dds from the player's GAME*.DAT + taxiui.recipe (0.1.3)
 #pragma once
 #define WIN32_LEAN_AND_MEAN
 #ifndef NOMINMAX
@@ -25,6 +26,7 @@
 #include <memory>
 #include <functional>
 #include <unordered_map>
+#include <map>
 #include <algorithm>
 #pragma comment(lib, "bcrypt.lib")
 #pragma comment(lib, "cabinet.lib")
@@ -706,6 +708,205 @@ private:
         auto sha = total.Finish();
         if (pos != r.outSize || memcmp(sha.data(), r.outSha, 32) != 0) { err = "the finished PATCH.DAT does not match the expected checksum"; return false; }
         if (progress) progress(pos, r.outSize);
+        return true;
+    }
+};
+
+// ------------------------------------------------------------------------------------ taxiui atlas ---
+// Mods\TaxiUI\taxiui.dds (0.1.3): the Frantic Fares HUD atlas, made of the game's own gui\textures\taxiui art, so it
+// is built here from the player's GAME*.DAT and never shipped. taxiui.recipe (Tools\release\taxiui_recipe.py) lists
+// the stock entries (checked by MD5), where each goes, and the text masks of the composed banners. The arithmetic is
+// World\cut\taxiui\make_taxiui.py's, in doubles and in numpy's order, so the output is that script's file byte for
+// byte; its SHA-256 is in the recipe and checked before anything is written.
+class TaxiAtlas {
+public:
+    bool Build(const std::vector<uint8_t>& rc, const std::wstring& gameDir, std::vector<uint8_t>& out, std::string& err)
+    {
+        size_t q = 0;
+        auto need = [&](size_t k) { if (q + k > rc.size()) { err = "taxiui.recipe is truncated"; return false; } return true; };
+        auto u8 = [&]() { return rc[q++]; };
+        auto u16 = [&]() { uint16_t v; memcpy(&v, &rc[q], 2); q += 2; return v; };
+        auto u32 = [&]() { uint32_t v; memcpy(&v, &rc[q], 4); q += 4; return v; };
+        auto f64 = [&]() { double v; memcpy(&v, &rc[q], 8); q += 8; return v; };
+        auto str = [&](std::string& s) { if (!need(2)) return false; uint16_t n = u16(); if (!need(n)) return false; s.assign((const char*)&rc[q], n); q += n; return true; };
+        if (!need(8 + 24) || memcmp(rc.data(), "LCUTXU01", 8) != 0) { err = "not a taxiui recipe"; return false; }
+        q = 8;
+        W_ = u32(); H_ = u32(); TW_ = u32(); TH_ = u32(); cols_ = u32(); uint32_t maxLevels = u32();
+        if (!W_ || !H_ || !TW_ || !TH_ || W_ > 8192 || H_ > 8192 || TW_ % 4 || TH_ % 4) { err = "taxiui.recipe: bad sizes"; return false; }
+        // sources: decode each stock entry, check its MD5, DXT -> RGBA
+        if (!need(4)) return false;
+        uint32_t ns = u32();
+        std::vector<std::vector<uint8_t>> img(ns); std::vector<uint32_t> iw(ns), ih(ns);
+        std::map<std::string, std::unique_ptr<Dat>> dats;
+        GameCodec codec; bool codecUp = false;
+        for (uint32_t i = 0; i < ns; ++i) {
+            std::string arc, path;
+            if (!str(arc) || !need(24)) return false;
+            uint32_t fi = u32(), raw = u32(); uint8_t md5[16]; memcpy(md5, &rc[q], 16); q += 16;
+            if (!str(path)) return false;
+            auto& d = dats[arc];
+            if (!d) { d = std::make_unique<Dat>(); if (!d->Open(JoinPath(gameDir, W(arc)), err)) { err = arc + ": " + err; return false; } }
+            if (fi >= d->entries.size()) { err = arc + " has fewer files than expected"; return false; }
+            const DatEntry& e = d->entries[fi];
+            if (e.raw != raw) { err = path + " in " + arc + " is not the stock file (size)"; return false; }
+            std::vector<uint8_t> stored(e.stored), dec;
+            if (!d->file.ReadAt(e.off, stored.data(), e.stored)) { err = "cannot read " + arc; return false; }
+            if (e.pm == 2 && !codecUp) { if (!codec.Init(JoinPath(gameDir, L"LEGOLCUR_DX11.exe"), err)) return false; codecUp = true; }
+            if (!codec.Decode(e.pm, stored.data(), stored.size(), e.raw, dec, err)) { err = path + ": " + err; return false; }
+            uint8_t m[16]; Md5(dec.data(), dec.size(), m);
+            if (memcmp(m, md5, 16) != 0) { err = path + " in " + arc + " differs from the stock game"; return false; }
+            if (!DecodeDxt(dec, img[i], iw[i], ih[i], err)) { err = path + ": " + err; return false; }
+        }
+        // the atlas, doubles 0..1, straight alpha (make_taxiui: atlas = np.zeros(...); tiles = uint8 / 255.0)
+        A_.assign((size_t)W_ * H_ * 4, 0.0);
+        if (!need(4)) return false;
+        uint32_t no = u32();
+        struct Op { uint8_t kind, tile, src, mask; };
+        std::vector<Op> ops(no);
+        if (!need(4ull * no)) return false;
+        for (auto& o : ops) { o.kind = u8(); o.tile = u8(); o.src = u8(); o.mask = u8(); }
+        if (!need(32 + 24)) return false;
+        uint32_t by0 = u32(), by1 = u32(), ea0 = u32(), ea1 = u32(), eb0 = u32(), eb1 = u32(), fx0 = u32(), fx1 = u32();
+        double ink = f64(), keyLo = f64(), keyRange = f64();
+        if (!need(4)) return false;
+        uint32_t nm = u32();
+        size_t msz = (size_t)TW_ * TH_;
+        if (!need(msz * nm)) return false;
+        const uint8_t* masks = &rc[q]; q += msz * nm;
+        if (by1 > TH_ || by0 >= by1 || ea1 > TW_ || eb1 > TW_ || fx1 > TW_ || ea0 >= ea1 || eb0 >= eb1 || fx0 >= fx1) { err = "taxiui.recipe: bad band"; return false; }
+        for (auto& o : ops) {
+            if (o.src >= ns) { err = "taxiui.recipe: bad source"; return false; }
+            const std::vector<uint8_t>& s = img[o.src];
+            uint32_t tx = (o.tile % cols_) * TW_, ty = (o.tile / cols_) * TH_;
+            if (o.kind == 0) {
+                if (iw[o.src] != TW_ || ih[o.src] != TH_ || tx + TW_ > W_ || ty + TH_ > H_) { err = "taxiui: a tile has the wrong size"; return false; }
+                for (uint32_t y = 0; y < TH_; ++y) for (uint32_t x = 0; x < TW_; ++x) for (int c = 0; c < 4; ++c)
+                    At(tx + x, ty + y)[c] = s[((size_t)y * TW_ + x) * 4 + c] / 255.0;
+            } else if (o.kind == 1) {          // the title: alpha keyed from brightness (black goes, the outline stays)
+                if (iw[o.src] != TW_ || ih[o.src] != 2 * TH_ || tx + TW_ > W_ || ty + 2 * TH_ > H_) { err = "taxiui: the title has the wrong size"; return false; }
+                for (uint32_t y = 0; y < 2 * TH_; ++y) for (uint32_t x = 0; x < TW_; ++x) {
+                    double* p = At(tx + x, ty + y);
+                    for (int c = 0; c < 4; ++c) p[c] = s[((size_t)y * TW_ + x) * 4 + c] / 255.0;
+                    double lum = std::max(std::max(p[0], p[1]), p[2]);
+                    double a = (lum - keyLo) / keyRange;
+                    p[3] = a < 0.0 ? 0.0 : (a > 1.0 ? 1.0 : a);
+                }
+            } else if (o.kind == 2) {          // a banner composed on the plate: its text band repainted, our text in ink
+                if (iw[o.src] != TW_ || ih[o.src] != TH_ || o.mask >= nm || tx + TW_ > W_ || ty + TH_ > H_) { err = "taxiui: bad banner"; return false; }
+                std::vector<double> t(msz * 4);
+                for (size_t k = 0; k < msz * 4; ++k) t[k] = (double)s[k];
+                std::vector<double> edge;
+                for (uint32_t y = by0; y < by1; ++y) {
+                    double row[3];
+                    for (int c = 0; c < 3; ++c) {
+                        edge.clear();
+                        for (uint32_t x = ea0; x < ea1; ++x) edge.push_back(t[((size_t)y * TW_ + x) * 4 + c]);
+                        for (uint32_t x = eb0; x < eb1; ++x) edge.push_back(t[((size_t)y * TW_ + x) * 4 + c]);
+                        std::sort(edge.begin(), edge.end());
+                        size_t n = edge.size();
+                        row[c] = n % 2 ? edge[n / 2] : (edge[n / 2 - 1] + edge[n / 2]) / 2.0;
+                    }
+                    for (uint32_t x = fx0; x < fx1; ++x) {
+                        double* p = &t[((size_t)y * TW_ + x) * 4];
+                        p[0] = row[0]; p[1] = row[1]; p[2] = row[2]; p[3] = 255.0;
+                    }
+                }
+                const uint8_t* mk = masks + msz * o.mask;
+                for (size_t k = 0; k < msz; ++k) {
+                    double m = mk[k] / 255.0;
+                    for (int c = 0; c < 3; ++c) t[k * 4 + c] = t[k * 4 + c] * (1 - m) + ink * m;
+                }
+                for (uint32_t y = 0; y < TH_; ++y) for (uint32_t x = 0; x < TW_; ++x) for (int c = 0; c < 4; ++c) {
+                    double v = t[((size_t)y * TW_ + x) * 4 + c];
+                    v = v < 0.0 ? 0.0 : (v > 255.0 ? 255.0 : v);
+                    At(tx + x, ty + y)[c] = (double)(uint8_t)v / 255.0;
+                }
+            } else { err = "taxiui.recipe: unknown op"; return false; }
+        }
+        if (!need(40)) return false;
+        uint64_t outSize; memcpy(&outSize, &rc[q], 8); q += 8;
+        const uint8_t* wantSha = &rc[q];
+        // premultiply, then the mip chain (box filter, ((a00 + a01) + a10) + a11) / 4 as numpy sums it) and the DDS
+        for (size_t k = 0; k < (size_t)W_ * H_; ++k) { double* p = &A_[k * 4]; p[0] *= p[3]; p[1] *= p[3]; p[2] *= p[3]; }
+        std::vector<std::vector<double>> mips; std::vector<std::pair<uint32_t, uint32_t>> dims;
+        mips.push_back(std::move(A_)); dims.push_back({ W_, H_ });
+        while (mips.size() < maxLevels && dims.back().first % 2 == 0 && dims.back().second % 2 == 0) {
+            uint32_t w = dims.back().first, h = dims.back().second, w2 = w / 2, h2 = h / 2;
+            const std::vector<double>& m = mips.back();
+            std::vector<double> n((size_t)w2 * h2 * 4);
+            for (uint32_t y = 0; y < h2; ++y) for (uint32_t x = 0; x < w2; ++x) for (int c = 0; c < 4; ++c) {
+                double a00 = m[(((size_t)2 * y) * w + 2 * x) * 4 + c], a01 = m[(((size_t)2 * y) * w + 2 * x + 1) * 4 + c];
+                double a10 = m[(((size_t)2 * y + 1) * w + 2 * x) * 4 + c], a11 = m[(((size_t)2 * y + 1) * w + 2 * x + 1) * 4 + c];
+                n[((size_t)y * w2 + x) * 4 + c] = (((a00 + a01) + a10) + a11) / 4.0;
+            }
+            mips.push_back(std::move(n)); dims.push_back({ w2, h2 });
+        }
+        out.clear();
+        auto p32 = [&](uint32_t v) { uint8_t b[4]; memcpy(b, &v, 4); out.insert(out.end(), b, b + 4); };
+        out.insert(out.end(), { 'D', 'D', 'S', ' ' });
+        p32(124); p32(0x1 | 0x2 | 0x4 | 0x8 | 0x1000 | 0x20000); p32(H_); p32(W_); p32(W_ * 4); p32(0); p32((uint32_t)mips.size());
+        out.insert(out.end(), 44, 0);
+        p32(32); p32(0x41); p32(0); p32(32); p32(0x00FF0000); p32(0x0000FF00); p32(0x000000FF); p32(0xFF000000);
+        p32(0x1000 | 0x8 | 0x400000); p32(0); p32(0); p32(0); p32(0);
+        if (out.size() != 128) { err = "taxiui: header size"; return false; }
+        static const int order[4] = { 2, 1, 0, 3 };
+        for (auto& m : mips) {
+            size_t n = m.size() / 4;
+            for (size_t k = 0; k < n; ++k)
+                for (int c = 0; c < 4; ++c) {
+                    double v = m[k * 4 + order[c]];
+                    v = v < 0.0 ? 0.0 : (v > 1.0 ? 1.0 : v);
+                    out.push_back((uint8_t)(v * 255 + 0.5));
+                }
+        }
+        uint8_t sha[32]; Sha256(out.data(), out.size(), sha);
+        if (out.size() != outSize || memcmp(sha, wantSha, 32) != 0) {
+            err = "the built atlas does not match the expected checksum (" + Hex(sha, 32).substr(0, 16) + ")"; out.clear(); return false;
+        }
+        return true;
+    }
+private:
+    uint32_t W_ = 0, H_ = 0, TW_ = 0, TH_ = 0, cols_ = 4;
+    std::vector<double> A_;
+    double* At(uint32_t x, uint32_t y) { return &A_[((size_t)y * W_ + x) * 4]; }
+    static void C565(uint32_t c, int* p) { p[0] = ((c >> 11) & 31) * 255 / 31; p[1] = ((c >> 5) & 63) * 255 / 63; p[2] = (c & 31) * 255 / 31; }
+    // the top mip of a DXT1 / DXT5 DDS -> RGBA8 (World\diycars\dxt.py + make_taxiui.dxt5_alpha; DXT1 alpha = 255)
+    static bool DecodeDxt(const std::vector<uint8_t>& b, std::vector<uint8_t>& o, uint32_t& w, uint32_t& h, std::string& err)
+    {
+        if (b.size() < 128 || memcmp(b.data(), "DDS ", 4) != 0) { err = "not a DDS"; return false; }
+        memcpy(&h, &b[12], 4); memcpy(&w, &b[16], 4);
+        bool dxt1 = memcmp(&b[84], "DXT1", 4) == 0, dxt5 = memcmp(&b[84], "DXT5", 4) == 0;
+        if (!dxt1 && !dxt5) { err = "unexpected texture format"; return false; }
+        uint32_t bw = w / 4, bh = h / 4, bs = dxt1 ? 8 : 16;
+        if (!w || !h || w % 4 || h % 4 || 128 + (size_t)bw * bh * bs > b.size()) { err = "bad texture size"; return false; }
+        o.assign((size_t)w * h * 4, 0);
+        for (uint32_t by = 0; by < bh; ++by) for (uint32_t bx = 0; bx < bw; ++bx) {
+            const uint8_t* k = &b[128 + ((size_t)by * bw + bx) * bs];
+            const uint8_t* cb = dxt1 ? k : k + 8;
+            uint32_t c0 = cb[0] | cb[1] << 8, c1 = cb[2] | cb[3] << 8;
+            int pal[4][3]; C565(c0, pal[0]); C565(c1, pal[1]);
+            bool four = c0 > c1 || !dxt1;
+            for (int c = 0; c < 3; ++c) {
+                pal[2][c] = four ? (2 * pal[0][c] + pal[1][c]) / 3 : (pal[0][c] + pal[1][c]) / 2;
+                pal[3][c] = four ? (pal[0][c] + 2 * pal[1][c]) / 3 : 0;
+            }
+            uint32_t word = cb[4] | cb[5] << 8 | cb[6] << 16 | (uint32_t)cb[7] << 24;
+            int apal[8] = { 255, 255, 255, 255, 255, 255, 255, 255 }; uint64_t abits = 0;
+            if (!dxt1) {
+                int a0 = k[0], a1 = k[1];
+                for (int i = 0; i < 6; ++i) abits |= (uint64_t)k[2 + i] << (8 * i);
+                apal[0] = a0; apal[1] = a1;
+                if (a0 > a1) for (int i = 1; i < 7; ++i) apal[1 + i] = ((7 - i) * a0 + i * a1) / 7;
+                else { for (int i = 1; i < 5; ++i) apal[1 + i] = ((5 - i) * a0 + i * a1) / 5; apal[6] = 0; apal[7] = 255; }
+            }
+            for (int py = 0; py < 4; ++py) for (int px = 0; px < 4; ++px) {
+                int i = py * 4 + px;
+                int ci = (word >> (2 * i)) & 3;
+                uint8_t* p = &o[(((size_t)by * 4 + py) * w + bx * 4 + px) * 4];
+                p[0] = (uint8_t)pal[ci][0]; p[1] = (uint8_t)pal[ci][1]; p[2] = (uint8_t)pal[ci][2];
+                p[3] = (uint8_t)(dxt1 ? 255 : apal[(abits >> (3 * i)) & 7]);
+            }
+        }
         return true;
     }
 };

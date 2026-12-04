@@ -22,7 +22,8 @@
 //              real tracks; the station's own clips never air while the app is heard
 //    SRC_TALK  no music: host lines, IDs, ads and news
 //  On anything but SRC_AI no generated music airs (no song, jingle, or segment with a music bed)
-//  and no host line that names a generated song.
+//  and no host line that names a generated song - except [mymusic1] SRC_LIB with mixAi (music = ai and
+//  files in My Music), where PlanBlock deals AI blocks and the listener's blocks by turns.
 // =============================================================================================
 #pragma once
 #include <cstdint>
@@ -328,6 +329,19 @@ inline std::vector<int> AppendTracks(Library& L, int si, const std::vector<Track
     return out;
 }
 
+// [mymusic1] a + b without the files already in a (case-insensitive paths): one station's pool from
+// two lists (its My Music folder and the All Stations files, or its genre pool and the All Stations files).
+inline std::vector<Track> MergeTracks(const std::vector<Track>& a, const std::vector<Track>& b)
+{
+    std::vector<Track> out;
+    out.reserve(a.size() + b.size());
+    std::unordered_map<std::string, char> seen;
+    auto key = [](const std::string& p) { std::string k(p); for (char& c : k) { if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + 32); if (c == '/') c = '\\'; } return k; };
+    for (const std::vector<Track>* v : { &a, &b })
+        for (const Track& t : *v) if (seen.emplace(key(t.path8), static_cast<char>(1)).second) out.push_back(t);
+    return out;
+}
+
 // The station's pool becomes `idx` (from AppendTracks). Clips that leave it are retired, never erased.
 // The same pool again (a rescan that found nothing new) changes nothing: the deck deals on.
 inline void SetPool(Library& L, int si, const std::vector<int>& idx)
@@ -372,6 +386,8 @@ struct World
     bool  rain = false;
     char  district[24] = {};       // where the player is, as a fills.json {district} id ("" = unknown)
     char  vehicle[24] = {};        // what the player drives, as a fills.json {vehicle} id ("" = on foot)
+    char  area[24] = {};           // [subdist1] the mod's district (Woods West, Kingswood ...) as a {district} id
+    char  sub[24] = {};            // [subdist1] the sub-district (Titan Square, Crossways ...) as a {district} id
 };
 
 struct StationState
@@ -406,6 +422,9 @@ struct StationState
     size_t deckPos = 0;
     uint32_t deckGen = 0xFFFFFFFFu;
     int    deckLast = -1;
+    // [mymusic1] SRC_LIB under music = ai with my_music_mix_ai: this share of the blocks is the AI
+    // programme (PlanBlockAi), the rest the listener's files (0 = never)
+    float  mixAi = 0.0f;
 };
 
 inline int HourSlot(float hour)
@@ -462,6 +481,17 @@ inline int PickFrom(const Library& L, const std::vector<int>& from, std::vector<
     return pick;
 }
 
+// [house1] One of the station's jingles: the only one (as before, no random draw, so a one-jingle station's
+// schedule is unchanged), else a pick that avoids the last one played.
+template <class Ok>
+inline int PickJingle(const Library& L, const Station& st, StationState& s, Ok ok)
+{
+    const std::vector<int>& j = st.byKind[K_JINGLE];
+    if (j.size() == 1) return j[0];
+    const int c = PickFrom(L, j, s.recent[K_JINGLE], s.rng, ok);
+    return c >= 0 ? c : j[0];
+}
+
 // [radiologo1] Does a segment fit the hour it starts in? Untagged: always; tagged: its part of the day.
 inline bool SegHourOk(const Clip& c, float hour)
 {
@@ -483,7 +513,8 @@ inline int PickSegment(const Library& L, const std::vector<int>& from, std::vect
 inline int PickNews(StationState& s, const Library& L, int kind, const World& w)
 {
     auto match = [&](const Clip& c) {
-        return c.fill && ((c.fillKind == 1 && w.district[0] && c.fillId == w.district) ||
+        return c.fill && ((c.fillKind == 1 && ((w.district[0] && c.fillId == w.district) ||   // [subdist1] + area / sub
+                                               (w.area[0] && c.fillId == w.area) || (w.sub[0] && c.fillId == w.sub))) ||
                           (c.fillKind == 2 && w.vehicle[0] && c.fillId == w.vehicle));
     };
     auto generic = [](const Clip& c) { return !c.fill; };
@@ -632,7 +663,7 @@ inline void PlanBlockAi(StationState& s, const Library& L, int si, const World& 
         if (s.songsSinceId + 1 >= st.idEvery)
         {
             const bool jingle = !st.byKind[K_JINGLE].empty() && s.rng.Uniform() < 0.35f;
-            Push(s, L, at, jingle ? st.byKind[K_JINGLE][0] : host(K_H_STATION_ID));
+            Push(s, L, at, jingle ? PickJingle(L, st, s, any) : host(K_H_STATION_ID));   // [house1] a station may have several jingles
             s.songsSinceId = 0;
         }
         else ++s.songsSinceId;
@@ -650,7 +681,7 @@ inline void PlanBlockAi(StationState& s, const Library& L, int si, const World& 
     else if (s.songsSinceId + 1 >= st.idEvery)
     {
         const bool jingle = !st.byKind[K_JINGLE].empty() && s.rng.Uniform() < 0.5f;
-        Push(s, L, at, jingle ? st.byKind[K_JINGLE][0] : host(K_H_STATION_ID));
+        Push(s, L, at, jingle ? PickJingle(L, st, s, any) : host(K_H_STATION_ID));   // [house1] a station may have several jingles
         s.songsSinceId = 0;
     }
     else ++s.songsSinceId;
@@ -890,18 +921,27 @@ inline void PlanBlockMine(StationState& s, const Library& L, int si, const World
 }
 
 // One block: the generated-music programme, or the listener's music / talk.
+// [mymusic1] A mixed station (SRC_LIB with mixAi) draws which one per block; a generated song's
+// outro never follows one of the listener's tracks (it would name a song that did not air).
 inline void PlanBlock(StationState& s, const Library& L, int si, const World& w)
 {
     if (s.source == SRC_AI) { PlanBlockAi(s, L, si, w); return; }
+    if (s.source == SRC_LIB && s.mixAi > 0.0f && !L.stations[si].byKind[K_SONG].empty() &&
+        (L.stations[si].mine.empty() || s.rng.Uniform() < s.mixAi))
+    {
+        if (s.lastSong >= 0 && s.lastSong < static_cast<int>(L.clips.size()) && L.clips[s.lastSong].kind == K_TRACK) s.lastSong = -1;
+        PlanBlockAi(s, L, si, w);
+        return;
+    }
     PlanBlockMine(s, L, si, w);
 }
 
 // `src` and the two flags: the station's music source from the start (SRC_AI = as always).
 inline void Init(StationState& s, const Library& L, int si, uint64_t seed, float startOffset, const World& w,
-                 uint8_t src = SRC_AI, bool genreLines = false, bool introOver = false)
+                 uint8_t src = SRC_AI, bool genreLines = false, bool introOver = false, float mixAi = 0.0f)
 {
     s = StationState();
-    s.source = src; s.genreLines = genreLines; s.introOver = introOver;
+    s.source = src; s.genreLines = genreLines; s.introOver = introOver; s.mixAi = src == SRC_LIB ? mixAi : 0.0f;
     s.rng.s = seed * 0x9E3779B97F4A7C15ull + 0xD1B54A32D192ED03ull + static_cast<uint64_t>(si) * 0x632BE59BD9B4E019ull;
     if (!s.rng.s) s.rng.s = 1;
     s.adGap = s.rng.Range(L.stations[si].adGap[0], L.stations[si].adGap[1]);
@@ -1131,9 +1171,10 @@ inline bool TalkFollows(const StationState& s, const Library& L)
 // track that airs when the station goes to the app plays to its end (the app is paused meanwhile:
 // it is not an app slot), and the app comes in from the next block. The ad, news, ID and bulletin
 // counters carry on.
-inline void SetSource(StationState& s, const Library& L, int si, uint8_t src, bool genreLines, bool introOver)
+inline void SetSource(StationState& s, const Library& L, int si, uint8_t src, bool genreLines, bool introOver, float mixAi = 0.0f)
 {
     (void)si;
+    if (src != SRC_LIB) mixAi = 0.0f;
     if (!s.q.empty())
     {
         s.q.resize(1);
@@ -1143,12 +1184,12 @@ inline void SetSource(StationState& s, const Library& L, int si, uint8_t src, bo
         else if (e.clip >= 0)
         {
             const Clip& c = L.clips[e.clip];
-            if (src != SRC_AI && (IsAiMusic(c) || c.song >= 0)) cut = true;
+            if (src != SRC_AI && mixAi <= 0.0f && (IsAiMusic(c) || c.song >= 0)) cut = true;
             if (c.kind == K_TRACK && src != SRC_LIB && src != SRC_APP) cut = true;
         }
         if (cut) { CutAiring(s); s.q[0].over = -1; }
     }
-    s.source = src; s.genreLines = genreLines; s.introOver = introOver;
+    s.source = src; s.genreLines = genreLines; s.introOver = introOver; s.mixAi = mixAi;
     s.lastSong = -1;
     s.talkAccum = 0.0;
     s.deck.clear(); s.deckPos = 0; s.deckGen = 0xFFFFFFFFu;

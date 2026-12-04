@@ -7,14 +7,20 @@
 #include "radiologo_model.h"              // [radiologo1] logo_corner names (pure)
 #include "sites_model.h"                  // the [sites] stand lines (pure)
 #include "spots_model.h"                  // the life-spot data: people, parked cars, routes (pure)
+#include "life_model.h"                   // [daylife] the daily curve of the crowd / scenes / spots (pure; Notes 40b §13)
 #include "spots_table.h"                  // ... its built-in table (tools\make_spots.py)
 #include "animals_model.h"                // [round3] the animals' herd data (pure)
 #include "weather_model.h"                // rain, fog and the weather zones (pure; Notes\53)
 #include "gfx_model.h"                    // the graphics overhaul: presets, grade, camera layer (pure; Notes\57)
 #include "marina_model.h"                 // [marina1] the [marina] berths / anchored boats / boat stations (pure)
+#include "garage_model.h"                 // [garage1] the [garage] bays: store a car, get it back (pure; Notes 85)
 #include "diycars_model.h"               // [diycars1] the DIY-car garage -> [sites] stands (pure; Notes9)
 #include "boats_model.h"                  // [boats2] the traffic boats: no processions (pure; Notes 56 section 8)
+#include "fleet_model.h"                  // [fleet1] the boats as single boats with their own business (pure; Notes 97)
+#include "boatphys_model.h"               // [boatphys1] the player's boat physics (pure; Notes 96)
 #include "station_model.h"                // [station1] [general] station_return's spelling (pure; Notes 69)
+#include "kbm_model.h"                   // [kbm1] [controls]: W / S drive, the mouse camera, the camera cycle (pure; Notes 82)
+#include "sprint_model.h"                // [sprint1] [sprint]: the sprint button on foot (pure; Notes 93)
 
 // [radio] music_<id> / playlist_<id> / genre_<id>: one station's keys (read from the whole section)
 struct RadioStationKeys
@@ -43,6 +49,9 @@ struct Config
     // [missions1] "Missions: stock game" (missions.h, Notes\68): while a story mission runs the mod's gameplay
     // changes stand down (msm::MaskConfig), graphics / radio / safety stay. Never masked themselves.
     int   mission_stock    = 1;      // 1 = suspend them during missions
+    // [replay1] replay completed side missions (replay.h, Notes 84): their stock start comes back in free roam.
+    int   replay_side      = 1;      // 1 = a completed side mission may be played again (nothing saved changes)
+    char  replay_side_kinds[64] = "all";   // all / none / street boat freerun theft robber gang (comma list)
     int   mission_stock_side = 1;    // ...during side missions too (races, time trials, gang fights, garages, thefts)
     float mission_stock_enter = 2.0f;// s the mission signal must hold before anything is suspended
     float mission_stock_exit  = 6.0f;// s it must be gone before everything comes back
@@ -206,6 +215,8 @@ struct Config
     float bike_air_flip      = 11.0f;  // rad/s^2: how hard the stick flips it in the air
     float bike_air_spin      = 8.0f;   // rad/s^2: steering spins it in the air (0 = off)
     int   bike_lean_keys     = 1;      // keyboard: S = lean back, W = lean forward
+    KbmConfig kbm;                         // [kbm1] [controls] (kbm_model.h)
+    SprintConfig sprint;                   // [sprint1] [sprint] (sprint_model.h)
 
     // [jetpack] - the astronaut's (Notes\30)
     int   jp_enable          = 1;
@@ -318,6 +329,8 @@ struct Config
     int   life_party_pad         = 0xC0;   // the pad chord held 0.8 s (XInput bits, parsed from "LS+RS" = 0xC0; 0 = none)
     float life_party_radius      = 30.0f;  // u round the player who asked
     float life_party_every       = 900.0f; // s: by the beach party, one now and then, on average (0 = never)
+    // [daylife] - how many people are out, hour by hour (life_model.h DayLife; Notes 40b §13)
+    life::DayLife daylife = life::MakeDayLife();
 
     // [radio] - the GTA-style radio (radio.h, Notes\35)
     int   radio_enable        = 1;
@@ -358,6 +371,8 @@ struct Config
     char  radio_lib_unsorted[48]  = "skip";
     int   radio_lib_talkover      = 0;
     char  radio_lib_cache[MAX_PATH] = "lcudrive_music.cache";
+    int   radio_my_music          = 1;      // [mymusic1] <radio root>\My Music\<Station Name> + All Stations
+    int   radio_my_music_mix_ai   = 1;      // [mymusic1] under music = ai: 1 with the AI songs, 0 instead of them
     char  radio_svc_app[128]      = "auto";
     float radio_svc_volume        = 0.8f;   // 0..1 (x the app's own volume)
     int   radio_svc_volctl        = 1;
@@ -520,7 +535,7 @@ struct Config
     float npc_chat_every = 45.0f;     // s between overheard exchanges, on average
     int   npc_max_loaded = 6;         // voice banks kept loaded (route game)
     int   npc_route      = 2;         // 0 = game (the dialogue system), 1 = xaudio (lcudrive's own audio), 2 = auto
-    float npc_volume     = 1.0f;      // x the xaudio route's level
+    float npc_volume     = 1.0f;      // x the NPC lines: xaudio gain; game route conv volume 0.75 x this, max 1 (Notes 62 §12)
     int   npc_life       = 1;         // stage 2: street-life scenes re-weighted by the hour / weather / place
     int   npc_spots      = 1;         // stage 4: the people at the life spots say a line now and then
     char  npc_table[64]  = "npc_runtime.tsv";   // beside lcudrive.dll
@@ -564,6 +579,9 @@ struct Config
     int   weather_engine_fog  = 1;   // drive the engine's own exponential height fog (the thick, low fog)
     int   weather_engine_rain = 0;   // EXPERIMENTAL: switch the engine's own rain stage on (3D drops, splashes)
     int   weather_screen_rain = 1;   // rain drawn on the screen by the main-filter shaders (IniParams 4.y)
+    int   weather_rain_look = 1;     // [rain3] 0 the flat screen rain, 1 rain in the world (depth), 2 the same, lighter (IniParams 19.w)
+    float weather_rain_drop_size = 1.0f; // [rain3b] x the depth rain's streak width and length (0.25 .. 3)
+    float weather_rain_density   = 1.0f; // [rain3b] x how many streaks (0.25 .. 3; above 1 also more drops per line)
     float weather_overcast = 1.0f;   // x the grey, flat light under rain and fog (0 = no grade)
     float weather_mist     = 1.0f;   // x the drifting veils on the screen in fog (0 = none)
     float weather_blend    = 4.0f;   // s: the time the weather takes to change
@@ -601,8 +619,8 @@ struct Config
     // [fix1] the far plane: the sky dome is a world-fixed mesh round the map centre; far out (the Outport, the Wilds)
     // its far side lies beyond the camera's far plane and is cut. Raised on the render copy only, only out there.
     int   gfx_far_fix      = 1;      // 0 = the game's far plane everywhere
-    float gfx_far_from     = 600.0f; // only where the camera is this far (x, z) from the map centre
-    float gfx_far_dome     = 1600.0f;// the dome's radius (u): far >= distance from the centre + this, x 1.05
+    float gfx_far_from     = 0.0f;   // only where the camera is this far (x, z) from the map centre (summit1 sky2: everywhere)
+    float gfx_far_dome     = 2400.0f;// the dome's radius (u): far >= distance from the centre + this, x 1.05 (sky2: scenes x 1.7)
     float gfx_far_max      = 6000.0f;// never beyond this
     int   gfx_reshade_aware = 1;     // 1 = no engine grade while ReShade's LCU_DayNightCycle is on (no double grade)
     int   gfx_reshade_grade = 0;     // (read from ReShadePreset.ini at load: is that technique on?)
@@ -632,8 +650,18 @@ struct Config
     int   maplabels_pins_districts = 1;   // pins for the new districts / the Wilds' regions (when the map builds its pins)
     int   maplabels_pins_places    = 1;   // stations, Sky Rail, landmarks
     int   maplabels_pins_boats     = 1;   // marinas and boat posts
+    // [map1] [mapzoom]: the city map zooms out to the whole world (mapzoom.h, Notes 102)
+    int   mapzoom_enable        = 1;      // 0 = nothing (startup)
+    float mapzoom_far           = 0.0f;   // far zoom level: 0 = the whole world height on screen, 0.75 = stock, -1 = the data's
+    float mapzoom_margin_x      = 0.0f;   // pan clamp margins (stock 0.02 / 0.1): 0 = every edge reachable, centred
+    float mapzoom_margin_y      = 0.0f;
+    int   mapzoom_minimap_speed = 1;      // keep the minimap's stock zoom-out per speed whatever `far` is
+    int   mapzoom_pan_reach     = 1;      // the map glass reaches every map point (startup; independent of enable; Notes 102 s.10)
     marm::Config marina = {};        // [marina1] [marina]: berths, anchored boats, boat stations (marina.h, Notes 56)
+    garm::Config garage = {};        // [garage1] [garage]: the player's car garages (garage.h, Notes 85)
     btm::Params  boats  = {};        // [boats2] [boats]: spawn spacing, file breaker, cap (boats.h, Notes 56 section 8)
+    flm::Params  fleet  = {};        // [fleet1] [fleet]: boats with their own business instead of the lane traffic (fleet.h, Notes 97)
+    bpm::Params  boatphys = {};      // [boatphys1] [boatphys]: planing hulls, swell, wakes, jumps (boatphys.h, Notes 96)
     // [debug]
     int   log_every        = 0;      // >0: one state line in lcudrive.log every N player frames
 };
@@ -844,6 +872,8 @@ static void LoadConfig(const char* path, Config& c)
     c.brake_key_brakes = IniI(path, "general", "brake_key_brakes", d.brake_key_brakes);
     c.engine_sound     = IniI(path, "general", "engine_sound", d.engine_sound);
     c.mission_stock    = IniI(path, "general", "mission_stock", d.mission_stock) ? 1 : 0;                   // [missions1]
+    c.replay_side      = IniI(path, "general", "replay_side", d.replay_side) ? 1 : 0;                       // [replay1]
+    IniS(path, "general", "replay_side_kinds", "all", c.replay_side_kinds, sizeof(c.replay_side_kinds));
     c.mission_stock_side = IniI(path, "general", "mission_stock_side", d.mission_stock_side) ? 1 : 0;
     c.mission_stock_enter = Clampf(IniF(path, "general", "mission_stock_enter", d.mission_stock_enter), 0.0f, 60.0f);
     c.mission_stock_exit = Clampf(IniF(path, "general", "mission_stock_exit", d.mission_stock_exit), 0.0f, 120.0f);
@@ -1012,6 +1042,81 @@ static void LoadConfig(const char* path, Config& c)
     c.bike_air_flip      = Clampf(IniF(path, "bike", "air_flip", d.bike_air_flip), 0.0f, 40.0f);
     c.bike_air_spin      = Clampf(IniF(path, "bike", "air_spin", d.bike_air_spin), 0.0f, 40.0f);
     c.bike_lean_keys     = IniI(path, "bike", "lean_keys", d.bike_lean_keys);
+    c.kbm.ws_drive        = IniI(path, "controls", "ws_drive", d.kbm.ws_drive);              // [kbm1]
+    c.kbm.ws_boat         = IniI(path, "controls", "ws_boat", d.kbm.ws_boat);
+    c.kbm.ws_bike         = IniI(path, "controls", "ws_bike", d.kbm.ws_bike);
+    c.kbm.ws_fwd_key      = IniI(path, "controls", "ws_fwd_key", d.kbm.ws_fwd_key);
+    c.kbm.ws_back_key     = IniI(path, "controls", "ws_back_key", d.kbm.ws_back_key);
+    c.kbm.ws_brake_slide  = IniI(path, "controls", "ws_brake_slide", d.kbm.ws_brake_slide);
+    c.kbm.mouse_look      = IniI(path, "controls", "mouse_look", d.kbm.mouse_look);
+    c.kbm.mouse_sens      = IniF(path, "controls", "mouse_sens", d.kbm.mouse_sens);
+    c.kbm.mouse_sens_y    = IniF(path, "controls", "mouse_sens_y", d.kbm.mouse_sens_y);
+    c.kbm.mouse_invert_y  = IniI(path, "controls", "mouse_invert_y", d.kbm.mouse_invert_y);
+    c.kbm.mouse_curve     = IniF(path, "controls", "mouse_curve", d.kbm.mouse_curve);
+    c.kbm.mouse_hold_veh  = IniF(path, "controls", "mouse_hold_veh", d.kbm.mouse_hold_veh);
+    c.kbm.mouse_hold_foot = IniF(path, "controls", "mouse_hold_foot", d.kbm.mouse_hold_foot);
+    c.kbm.mouse_hold_eps  = IniF(path, "controls", "mouse_hold_eps", d.kbm.mouse_hold_eps);
+    c.kbm.mouse_device    = IniI(path, "controls", "mouse_device", d.kbm.mouse_device);
+    c.kbm.mouse_clip      = IniI(path, "controls", "mouse_clip", d.kbm.mouse_clip);
+    c.kbm.cam_cycle       = IniI(path, "controls", "cam_cycle", d.kbm.cam_cycle);
+    c.kbm.cam_key         = IniI(path, "controls", "cam_key", d.kbm.cam_key);
+    c.kbm.cam_pad_hold    = IniF(path, "controls", "cam_pad_hold", d.kbm.cam_pad_hold);
+    c.kbm.cam_smooth      = IniF(path, "controls", "cam_smooth", d.kbm.cam_smooth);
+    {
+        char buf[64];
+        IniS(path, "controls", "cam_pad", "DUP", buf, sizeof(buf));         // names joined with + (pad.h); NONE = no button
+        uint32_t m = 0; bool ok = true;
+        for (char* tok = buf; ok && *tok; )
+        {
+            while (*tok == ' ' || *tok == '+') ++tok;
+            if (!*tok) break;
+            char* e = tok; while (*e && *e != '+' && *e != ' ') ++e;
+            const char sv = *e; *e = 0;
+            const uint32_t b = pad::Parse(tok);
+            if (!b && _stricmp(tok, "NONE") != 0) ok = false;
+            m |= b; *e = sv; tok = e;
+        }
+        c.kbm.cam_pad = ok ? m : d.kbm.cam_pad;
+        for (int i = 0; i < 4; ++i)
+        {
+            char key[8] = { 'c', 'a', 'm', static_cast<char>('1' + i), 0 };
+            IniS(path, "controls", key, "", buf, sizeof(buf));
+            if (!buf[0] || !kbmm::ParsePreset(buf, c.kbm.cam_preset[i]))
+                for (int k = 0; k < 3; ++k) c.kbm.cam_preset[i][k] = d.kbm.cam_preset[i][k];
+        }
+    }
+    // [kbm1 end]
+    c.sprint.enable        = IniI(path, "sprint", "enable", d.sprint.enable);                  // [sprint1]
+    c.sprint.key           = IniI(path, "sprint", "key", d.sprint.key);
+    c.sprint.toggle        = IniI(path, "sprint", "toggle", d.sprint.toggle);
+    c.sprint.mult          = IniF(path, "sprint", "mult", d.sprint.mult);
+    c.sprint.min_stick     = IniF(path, "sprint", "min_stick", d.sprint.min_stick);
+    c.sprint.ramp_in       = IniF(path, "sprint", "ramp_in", d.sprint.ramp_in);
+    c.sprint.ramp_out      = IniF(path, "sprint", "ramp_out", d.sprint.ramp_out);
+    c.sprint.auto_sprint   = IniI(path, "sprint", "auto_sprint", d.sprint.auto_sprint);
+    c.sprint.everywhere    = IniI(path, "sprint", "everywhere", d.sprint.everywhere);
+    c.sprint.stamina       = IniF(path, "sprint", "stamina", d.sprint.stamina);
+    c.sprint.stamina_regen = IniF(path, "sprint", "stamina_regen", d.sprint.stamina_regen);
+    c.sprint.stamina_min   = IniF(path, "sprint", "stamina_min", d.sprint.stamina_min);
+    c.sprint.players       = IniI(path, "sprint", "players", d.sprint.players);
+    {
+        char buf[64];
+        IniS(path, "sprint", "button", "LS", buf, sizeof(buf));           // names joined with + (pad.h); NONE = no button
+        uint32_t m = 0; bool ok = true;
+        for (char* tok = buf; ok && *tok; )
+        {
+            while (*tok == ' ' || *tok == '+') ++tok;
+            if (!*tok) break;
+            char* e = tok; while (*e && *e != '+' && *e != ' ') ++e;
+            const char sv = *e; *e = 0;
+            const uint32_t b = pad::Parse(tok);
+            if (!b && _stricmp(tok, "NONE") != 0) ok = false;
+            m |= b; *e = sv; tok = e;
+        }
+        c.sprint.button = ok ? m : d.sprint.button;
+    }
+    sprm::Sanitize(c.sprint);
+    // [sprint1 end]
     c.bike_drive         = IniI(path, "bike", "drive", d.bike_drive);
     c.bike_top_speed     = Clampf(IniF(path, "bike", "top_speed", d.bike_top_speed), 5.0f, 60.0f);
     c.bike_power         = Clampf(IniF(path, "bike", "power", d.bike_power), 0.2f, 4.0f);
@@ -1142,6 +1247,18 @@ static void LoadConfig(const char* path, Config& c)
     }
     c.life_party_radius = Clampf(IniF(path, "life", "party_radius", d.life_party_radius), 5.0f, 80.0f);
     c.life_party_every  = Clampf(IniF(path, "life", "party_every", d.life_party_every), 0.0f, 36000.0f);
+    // [daylife]: enable, crowd, log, and a 24-value curve per group (street business nightlife beach village scenes)
+    c.daylife = d.daylife;
+    c.daylife.enable = IniI(path, "daylife", "enable", d.daylife.enable) ? 1 : 0;
+    c.daylife.crowd  = IniI(path, "daylife", "crowd", d.daylife.crowd) ? 1 : 0;
+    c.daylife.log    = IniI(path, "daylife", "log", d.daylife.log) ? 1 : 0;
+    for (int g = 0; g < life::dgCount; ++g)
+    {
+        char cb[512];
+        IniS(path, "daylife", life::kDayGroupName[g], "", cb, sizeof(cb));
+        if (cb[0] && !life::ParseCurve(cb, c.daylife.c[g]))
+            Log("config: [daylife] %s is not 24 numbers (hour 0..23) - the built-in curve\n", life::kDayGroupName[g]);
+    }
 
     c.radio_enable        = IniI(path, "radio", "enable", d.radio_enable);
     c.radio_volume        = Clampf(IniF(path, "radio", "volume", d.radio_volume), 0.0f, 1.5f);
@@ -1186,6 +1303,8 @@ static void LoadConfig(const char* path, Config& c)
     IniText(path, "radio", "library_unsorted", "skip", c.radio_lib_unsorted, sizeof(c.radio_lib_unsorted));
     c.radio_lib_talkover = IniI(path, "radio", "library_talkover", d.radio_lib_talkover) ? 1 : 0;
     IniText(path, "radio", "library_cache", d.radio_lib_cache, c.radio_lib_cache, sizeof(c.radio_lib_cache));
+    c.radio_my_music = IniI(path, "radio", "my_music", d.radio_my_music) ? 1 : 0;
+    c.radio_my_music_mix_ai = IniI(path, "radio", "my_music_mix_ai", d.radio_my_music_mix_ai) ? 1 : 0;
     IniText(path, "radio", "service_app", "auto", c.radio_svc_app, sizeof(c.radio_svc_app));
     if (!c.radio_svc_app[0]) strcpy_s(c.radio_svc_app, "auto");
     c.radio_svc_volume    = Clampf(IniF(path, "radio", "service_volume", d.radio_svc_volume), 0.0f, 1.0f);   // x its own: Windows caps at 1
@@ -1342,7 +1461,7 @@ static void LoadConfig(const char* path, Config& c)
     {
         const char* text = spt_table::kText;
         const char* from = "the built-in table";
-        static char fileBuf[65536];                                      // (hotkey thread only; parsed at once)  [round3] was 32768
+        static char fileBuf[131072];   /* [summit1 beauty1] was 65536 (57 KB used) */                                      // (hotkey thread only; parsed at once)  [round3] was 32768
         char fpath[MAX_PATH] = {};
         bool nameOk = c.spots_file[0] != 0;
         for (const char* q = c.spots_file; *q; ++q) if (*q == '\\' || *q == '/' || *q == ':') nameOk = false;   // a bare file name only
@@ -1544,8 +1663,21 @@ static void LoadConfig(const char* path, Config& c)
     c.maplabels_pins_boats     = IniI(path, "maplabels", "pins_boats", d.maplabels_pins_boats) ? 1 : 0;
     Log("config: maplabels enable=%d label=%d pins_districts=%d pins_places=%d pins_boats=%d\n", c.maplabels_enable,
         c.maplabels_label, c.maplabels_pins_districts, c.maplabels_pins_places, c.maplabels_pins_boats);
+    // [map1] [mapzoom]
+    c.mapzoom_enable        = IniI(path, "mapzoom", "enable", d.mapzoom_enable) ? 1 : 0;
+    c.mapzoom_far           = IniF(path, "mapzoom", "far", d.mapzoom_far);
+    if (c.mapzoom_far >= 0.0f) c.mapzoom_far = Clampf(c.mapzoom_far, 0.0f, 0.82f); else c.mapzoom_far = -1.0f;
+    c.mapzoom_margin_x      = Clampf(IniF(path, "mapzoom", "margin_x", d.mapzoom_margin_x), 0.0f, 0.2f);
+    c.mapzoom_margin_y      = Clampf(IniF(path, "mapzoom", "margin_y", d.mapzoom_margin_y), 0.0f, 0.3f);
+    c.mapzoom_minimap_speed = IniI(path, "mapzoom", "minimap_speed", d.mapzoom_minimap_speed) ? 1 : 0;
+    c.mapzoom_pan_reach     = IniI(path, "mapzoom", "pan_reach", d.mapzoom_pan_reach) ? 1 : 0;
+    Log("config: mapzoom enable=%d far=%.3f margin_x=%.3f margin_y=%.3f minimap_speed=%d pan_reach=%d\n", c.mapzoom_enable, c.mapzoom_far,
+        c.mapzoom_margin_x, c.mapzoom_margin_y, c.mapzoom_minimap_speed, c.mapzoom_pan_reach);
     // [marina1] [marina]: berths, anchored boats, boat stations (marina_model.h Load, marina.h)
     marm::Load(c.marina, [&](const char* k, const char* def, char* out, size_t n) { IniS(path, "marina", k, def, out, static_cast<int>(n)); },
+               [&](const char* fmt, auto... a) { Log(fmt, a...); });
+    // [garage1] [garage]: the player's car garages (garage_model.h Load, garage.h)
+    garm::Load(c.garage, [&](const char* k, const char* def, char* out, size_t n) { IniS(path, "garage", k, def, out, static_cast<int>(n)); },
                [&](const char* fmt, auto... a) { Log(fmt, a...); });
     // [boats2] [boats]: the traffic boats (boats_model.h Params = the defaults; Sanitize clamps)
     c.boats.enable     = IniI(path, "boats", "enable", d.boats.enable);
@@ -1562,9 +1694,40 @@ static void LoadConfig(const char* path, Config& c)
     c.boats.cap_radius = IniF(path, "boats", "cap_radius", d.boats.cap_radius);
     c.boats.log        = IniI(path, "boats", "log", d.boats.log);
     btm::Sanitize(c.boats);
+    // [boatphys1] [boatphys]: the player's boat physics (boatphys_model.h Load / Sanitize)
+    bpm::Load(c.boatphys, [&](const char* k, const char* def, char* out, size_t n) { IniS(path, "boatphys", k, def, out, static_cast<int>(n)); },
+              [&](const char* fmt, auto... a) { Log(fmt, a...); });
     Log("config: boats enable=%d spawn_gap=%.2f files=%d follow=%.0f lat=%.1f align=%.0f hold=%.1f keep=%.0f fade_view=%.0f gap_s=%.2f "
         "cap=%d cap_radius=%.0f log=%d [boats2]\n", c.boats.enable, c.boats.spawn_gap, c.boats.files, c.boats.follow, c.boats.lat,
         c.boats.align, c.boats.hold, c.boats.keep, c.boats.fade_view, c.boats.gap_s, c.boats.cap, c.boats.cap_radius, c.boats.log);
+    // [fleet1] [fleet]: the boats as agents (fleet_model.h Params = the defaults; Sanitize clamps)
+    {
+        flm::Params& f = c.fleet; const flm::Params& e = d.fleet;
+        f.enable = IniI(path, "fleet", "enable", e.enable);           f.stock = IniI(path, "fleet", "stock", e.stock);
+        f.stock_fallback = IniF(path, "fleet", "stock_fallback", e.stock_fallback); f.min_area = IniI(path, "fleet", "min_area", e.min_area);
+        f.reach = IniF(path, "fleet", "reach", e.reach);
+        f.max_boats = IniI(path, "fleet", "max_boats", e.max_boats);  f.per_area = IniI(path, "fleet", "per_area", e.per_area);
+        f.density = IniF(path, "fleet", "density", e.density);        f.area_radius = IniF(path, "fleet", "area_radius", e.area_radius);
+        f.spawn_min = IniF(path, "fleet", "spawn_min", e.spawn_min);  f.spawn_max = IniF(path, "fleet", "spawn_max", e.spawn_max);
+        f.keep = IniF(path, "fleet", "keep", e.keep);                 f.remove = IniF(path, "fleet", "remove", e.remove);
+        f.remove_any = IniF(path, "fleet", "remove_any", e.remove_any); f.hidden_s = IniF(path, "fleet", "hidden_s", e.hidden_s);
+        f.view_deg = IniF(path, "fleet", "view_deg", e.view_deg);     f.view_near = IniF(path, "fleet", "view_near", e.view_near);
+        f.spawn_gap_s = IniF(path, "fleet", "spawn_gap_s", e.spawn_gap_s); f.drivers = IniI(path, "fleet", "drivers", e.drivers);
+        f.cruise_speed = IniF(path, "fleet", "cruise_speed", e.cruise_speed); f.fish_speed = IniF(path, "fleet", "fish_speed", e.fish_speed);
+        f.speedboat_speed = IniF(path, "fleet", "speedboat_speed", e.speedboat_speed);
+        f.ferry_speed = IniF(path, "fleet", "ferry_speed", e.ferry_speed); f.patrol_speed = IniF(path, "fleet", "patrol_speed", e.patrol_speed);
+        f.w_cruise = IniI(path, "fleet", "w_cruise", e.w_cruise);     f.w_fish = IniI(path, "fleet", "w_fish", e.w_fish);
+        f.w_speed = IniI(path, "fleet", "w_speed", e.w_speed);        f.w_anchor = IniI(path, "fleet", "w_anchor", e.w_anchor);
+        f.w_patrol = IniI(path, "fleet", "w_patrol", e.w_patrol);     f.w_ferry = IniI(path, "fleet", "w_ferry", e.w_ferry);
+        f.avoid = IniF(path, "fleet", "avoid", e.avoid);              f.log = IniI(path, "fleet", "log", e.log);
+        flm::Sanitize(f);
+        Log("config: fleet enable=%d stock=%d (fallback %.0f s) min_area=%d reach=%.0f max_boats=%d per_area=%d density=%.1f area_radius=%.0f spawn %.0f..%.0f keep=%.0f "
+            "remove=%.0f remove_any=%.0f hidden_s=%.1f view_deg=%.0f view_near=%.0f drivers=%d speeds %.1f/%.1f/%.1f/%.1f/%.1f "
+            "weights %d/%d/%d/%d/%d/%d avoid=%.1f log=%d [fleet2]\n", f.enable, f.stock, f.stock_fallback, f.min_area, f.reach, f.max_boats, f.per_area, f.density, f.area_radius,
+            f.spawn_min, f.spawn_max, f.keep, f.remove, f.remove_any, f.hidden_s, f.view_deg, f.view_near, f.drivers, f.cruise_speed,
+            f.fish_speed, f.speedboat_speed, f.ferry_speed, f.patrol_speed, f.w_cruise, f.w_fish, f.w_speed, f.w_anchor, f.w_patrol,
+            f.w_ferry, f.avoid, f.log);
+    }
     // [weather]: the settings, then the zones (lcudrive_weather.txt beside the ini; no file = no zones)
     c.weather_enable   = IniI(path, "weather", "enable", d.weather_enable) ? 1 : 0;
     c.weather_rain     = IniI(path, "weather", "rain", d.weather_rain);
@@ -1575,6 +1738,10 @@ static void LoadConfig(const char* path, Config& c)
     c.weather_engine_fog  = IniI(path, "weather", "engine_fog", d.weather_engine_fog) ? 1 : 0;
     c.weather_engine_rain = IniI(path, "weather", "engine_rain", d.weather_engine_rain) ? 1 : 0;
     c.weather_screen_rain = IniI(path, "weather", "screen_rain", d.weather_screen_rain) ? 1 : 0;
+    c.weather_rain_look = IniI(path, "weather", "rain_look", d.weather_rain_look);                                       // [rain3]
+    c.weather_rain_look = c.weather_rain_look < 0 ? 0 : c.weather_rain_look > 2 ? 2 : c.weather_rain_look;
+    c.weather_rain_drop_size = Clampf(IniF(path, "weather", "rain_drop_size", d.weather_rain_drop_size), 0.25f, 3.0f);   // [rain3b]
+    c.weather_rain_density   = Clampf(IniF(path, "weather", "rain_density", d.weather_rain_density), 0.25f, 3.0f);
     c.weather_overcast = Clampf(IniF(path, "weather", "overcast", d.weather_overcast), 0.0f, 2.0f);
     c.weather_mist     = Clampf(IniF(path, "weather", "mist", d.weather_mist), 0.0f, 2.0f);
     c.weather_blend    = Clampf(IniF(path, "weather", "blend", d.weather_blend), 0.5f, 60.0f);
@@ -1627,6 +1794,9 @@ static void LoadConfig(const char* path, Config& c)
             c.weather_night_fog, c.weather_vis_light, c.weather_vis_heavy, c.weather_low_light, c.weather_low_heavy,
             c.weather_thick_light, c.weather_thick_heavy, c.weather_weird, c.weather_shower, from, taken,
             c.weather_data.nZones, c.weather_data.nSubs);
+        Log("config: weather rain_look=%d (%s)\n", c.weather_rain_look,                                            // [rain3]
+            c.weather_rain_look == 0 ? "flat, on the screen" : c.weather_rain_look == 1 ? "in the world" : "in the world, lighter");
+        Log("config: weather rain_drop_size=%.2f rain_density=%.2f\n", c.weather_rain_drop_size, c.weather_rain_density);   // [rain3b]
         for (int i = 0; i < c.weather_data.nZones; ++i)
         {
             const wxm::Zone& z = c.weather_data.zones[i];
@@ -1763,6 +1933,21 @@ static void LogConfig(const Config& c)
         c.bike_enable, c.bike_wheelie_speed, c.bike_wheelie_angle, c.bike_stoppie_angle, c.bike_air_flip,
         c.bike_air_spin, c.bike_lean_keys, c.bike_drive, c.bike_top_speed, c.bike_power, c.bike_grip_g,
         c.bike_brake_slide, c.heli_stick_direct);
+    Log("config: controls ws_drive=%d boat=%d bike=%d keys=0x%X/0x%X brake_slide=%d | mouse_look=%d sens=%.2f/%.2f invert=%d "   // [kbm1]
+        "curve=%.2f hold=%.1f/%.1f eps=%.2f device=%d clip=%d | cam_cycle=%d key=0x%X pad=0x%X hold=%.2f smooth=%.1f "
+        "presets %.2f/%.2f/%.2f %.2f/%.2f/%.2f %.2f/%.2f/%.2f %.2f/%.2f/%.2f\n", c.kbm.ws_drive, c.kbm.ws_boat, c.kbm.ws_bike,
+        c.kbm.ws_fwd_key, c.kbm.ws_back_key, c.kbm.ws_brake_slide, c.kbm.mouse_look, c.kbm.mouse_sens, c.kbm.mouse_sens_y,
+        c.kbm.mouse_invert_y, c.kbm.mouse_curve, c.kbm.mouse_hold_veh, c.kbm.mouse_hold_foot, c.kbm.mouse_hold_eps,
+        c.kbm.mouse_device, c.kbm.mouse_clip, c.kbm.cam_cycle, c.kbm.cam_key, c.kbm.cam_pad, c.kbm.cam_pad_hold, c.kbm.cam_smooth,
+        c.kbm.cam_preset[0][0], c.kbm.cam_preset[0][1], c.kbm.cam_preset[0][2], c.kbm.cam_preset[1][0], c.kbm.cam_preset[1][1],
+        c.kbm.cam_preset[1][2], c.kbm.cam_preset[2][0], c.kbm.cam_preset[2][1], c.kbm.cam_preset[2][2], c.kbm.cam_preset[3][0],
+        c.kbm.cam_preset[3][1], c.kbm.cam_preset[3][2]);
+    // [kbm1 log end]
+    Log("config: sprint enable=%d button=0x%X key=0x%X toggle=%d mult=%.2f min_stick=%.2f ramp=%.2f/%.2f auto=%d "   // [sprint1]
+        "everywhere=%d stamina=%.1f regen=%.1f min=%.2f players=0x%X\n", c.sprint.enable, c.sprint.button, c.sprint.key,
+        c.sprint.toggle, c.sprint.mult, c.sprint.min_stick, c.sprint.ramp_in, c.sprint.ramp_out, c.sprint.auto_sprint,
+        c.sprint.everywhere, c.sprint.stamina, c.sprint.stamina_regen, c.sprint.stamina_min, c.sprint.players);
+    // [sprint1 log end]
     Log(">>> airplane: models %s fly as aeroplanes on their own wheels (airplane.h)%s; Hover planes ([plane] models): %s\n",
         c.airplane_models[0] ? c.airplane_models : "none", c.airplane_enable ? "" : " - OFF ([airplane] enable = 0)",
         c.plane_enable && c.plane_models[0] ? c.plane_models : "none");
@@ -1820,12 +2005,20 @@ static void LogConfig(const Config& c)
         c.life_radius, c.life_reactions, c.life_crowd_chats, c.life_crowd_chat_every);
     Log("config: life dance party: hotkey=%d (Ctrl+Alt+B) pad=0x%X radius=%.0f u beach every %.0f s\n", c.life_party_hotkey,
         c.life_party_pad, c.life_party_radius, c.life_party_every);
+    Log("config: daylife enable=%d crowd=%d log=%d | at 04 / 08 / 13 / 19 / 23 h: street %.2f/%.2f/%.2f/%.2f/%.2f business %.2f/%.2f/%.2f/%.2f/%.2f "
+        "nightlife %.2f/%.2f/%.2f/%.2f/%.2f village %.2f/%.2f/%.2f/%.2f/%.2f scenes %.2f/%.2f/%.2f/%.2f/%.2f\n", c.daylife.enable, c.daylife.crowd, c.daylife.log,
+        c.daylife.c[0].v[4], c.daylife.c[0].v[8], c.daylife.c[0].v[13], c.daylife.c[0].v[19], c.daylife.c[0].v[23],
+        c.daylife.c[1].v[4], c.daylife.c[1].v[8], c.daylife.c[1].v[13], c.daylife.c[1].v[19], c.daylife.c[1].v[23],
+        c.daylife.c[2].v[4], c.daylife.c[2].v[8], c.daylife.c[2].v[13], c.daylife.c[2].v[19], c.daylife.c[2].v[23],
+        c.daylife.c[4].v[4], c.daylife.c[4].v[8], c.daylife.c[4].v[13], c.daylife.c[4].v[19], c.daylife.c[4].v[23],
+        c.daylife.c[5].v[4], c.daylife.c[5].v[8], c.daylife.c[5].v[13], c.daylife.c[5].v[19], c.daylife.c[5].v[23]);
     Log("config: missions stock=%d side=%d enter=%.1f exit=%.1f safe_speed=%.1f detect stable=%.1f settle=%.0f absent=%.0f | "   // [missions1]
         "radio mission_news=%d interrupt=%d stations=\"%s\" keep=%.1f h recap chance=%.2f max=%d hours=%.1f gap=%.0f min reuse=%d once=%d\n",
         c.mission_stock, c.mission_stock_side, c.mission_stock_enter, c.mission_stock_exit, c.mission_stock_safe_speed,
         c.mission_detect_stable, c.mission_detect_settle, c.mission_detect_absent, c.radio_mission_news, c.radio_mission_interrupt,
         c.radio_mission_stations, c.radio_mission_keep_h, c.radio_mission_recap_chance, c.radio_mission_recap_max,
         c.radio_mission_recap_h, c.radio_mission_recap_gap, c.radio_mission_recap_reuse, c.radio_mission_once);
+    Log("config: replay side missions=%d kinds=\"%s\"\n", c.replay_side, c.replay_side_kinds);   // [replay1]
     Log("config: radio logo=%d seconds=%.1f corner=%d scale=%.2f on_enter=%d\n", c.radio_logo, c.radio_logo_seconds,   // [radiologo1]
         c.radio_logo_corner, c.radio_logo_scale, c.radio_logo_on_enter);
     Log("config: radio enable=%d volume=%.2f in_heli=%d pad_next=0x%X pad_prev=0x%X pad_block=%d duck=%.0f dB "
@@ -1838,10 +2031,10 @@ static void LogConfig(const Config& c)
         for (const char* p = c.radio_lib_folders; *p; ++p) if (*p == '|') ++folders;
         char fl[32]; _snprintf_s(fl, sizeof(fl), _TRUNCATE, "%d", folders);
         Log("config: radio music=%s folders=%s min=%d short=%s skip=\"%s\" holiday=%s unsorted=%s talkover=%d cache=%s "
-            "service_app=%s service_volume=%.2f volume_control=%d pause_lead=%.1f max_track=%d min open_tune=%d\n",
+            "service_app=%s service_volume=%.2f volume_control=%d pause_lead=%.1f max_track=%d min open_tune=%d my_music=%d mix_ai=%d\n",
             c.radio_music, folders ? fl : "(Windows Music library)", c.radio_lib_min, c.radio_lib_short, c.radio_lib_skip,
             c.radio_lib_holiday, c.radio_lib_unsorted, c.radio_lib_talkover, c.radio_lib_cache, c.radio_svc_app, c.radio_svc_volume,
-            c.radio_svc_volctl, c.radio_svc_lead, c.radio_svc_max_min, c.radio_svc_open_tune);
+            c.radio_svc_volctl, c.radio_svc_lead, c.radio_svc_max_min, c.radio_svc_open_tune, c.radio_my_music, c.radio_my_music_mix_ai);
         for (int i = 0; i < c.radio_station_n && i < 16; ++i)
         {
             const RadioStationKeys& s = c.radio_station[i];

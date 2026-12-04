@@ -15,8 +15,10 @@ static const District kDistricts[] = {
     { "LCUM_DISTRICT_EASTWOOD", "Eastwood" },
     { "LCUM_DISTRICT_NORTH_MOOR", "North Moor" },
     { "LCUM_DISTRICT_SALTWIND_DOWNS", "Saltwind Downs" },
+    { "LCUM_DISTRICT_FROSTCAP_PEAK", "Frostcap Peak" },
+    { "LCUM_DISTRICT_GULLWATER_HAMLET", "Gullwater Hamlet" },
 };
-static const int kDistrictCount = 12;
+static const int kDistrictCount = 14;
 struct CellPrefix { const char* prefix; int district; };   // district -1 = stock below kSuppressBelowY
 static const CellPrefix kCellPrefixes[] = {
     { "PortAtlas", 0 },
@@ -37,9 +39,11 @@ static const Box kSideBoxes[] = {
     { 8, -470.0f, -280.0f, 470.0f, 700.0f },   // LOOKOUT_RIDGE
     { 9, -280.0f, -60.0f, 520.0f, 715.0f },   // EASTWOOD
     { 10, -450.0f, -280.0f, 700.0f, 850.0f },   // NORTH_MOOR
-    { 3, -1190.0f, -60.0f, 118.0f, 1190.0f },   // THE_WILDS
+    { 13, -1230.0f, -1125.0f, 830.0f, 890.0f },   // GULLWATER_HAMLET
+    { 12, -1150.0f, -680.0f, 745.0f, 1165.0f },   // FROSTCAP_PEAK
+    { 3, -1370.0f, -60.0f, 118.0f, 1370.0f },   // THE_WILDS
 };
-static const int kSideBoxCount = 9;
+static const int kSideBoxCount = 11;
 enum { kGroupDistrict = 0, kGroupPlace = 1, kGroupBoat = 2 };
 struct Pin { const char* name; int group; float x, y, z; };   // name = the pinName = the locator's name
 static const Pin kPins[] = {

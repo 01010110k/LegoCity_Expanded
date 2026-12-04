@@ -13,7 +13,7 @@
 - **3Dmigoto** (below): GPL v3, shipped unchanged.
 
 ## LEGO set models (LDraw.org Official Model Repository, CCAL 2.0)
-Some buildings are adaptations of LDraw models of official LEGO sets, built from real parts at true brick size and changed for the game. Each model file states "Redistributable under CCAL version 2.0". Models and authors:
+Some buildings and models are adaptations of LDraw models of official LEGO sets, built from real parts at true brick size and changed for the game. Each model file states "Redistributable under CCAL version 2.0". Models and authors:
 
 {LDRAW_CREDITS}
 

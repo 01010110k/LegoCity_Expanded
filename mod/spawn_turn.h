@@ -13,6 +13,7 @@
 namespace spt {
 
 static int g_turn = -1;
-static inline bool Mine(int who) { return g_turn < 0 || g_turn == who; }
+static bool (*g_room)() = nullptr;   // [traffix1] avoidpool.h avp::RoomSpawner: the AI avoidance table has room (null = always)
+static inline bool Mine(int who) { return (g_turn < 0 || g_turn == who) && (!g_room || g_room()); }
 
 } // namespace spt

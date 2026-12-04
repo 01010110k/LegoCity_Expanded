@@ -23,10 +23,12 @@
 //  (Stage 3, the new activities built from life.h's verbs, is not merged: Notes 62 §8.)
 //
 //  PLAYBACK, [npc] route = game | xaudio | auto:
-//    game    the game's dialogue system, positional: 0x1400C6380(conversation, pos4, 0) - what the stock ambient
+//    game    the game's dialogue system, positional: 0x1400C6380(conversation, pos4, flag) - what the stock ambient
 //            smalltalk calls (0x1400C6680, [P exe bytes 2026-11-19: entry after int3 padding; called there]);
 //            our VO paks / flow files come from PATCH.DAT (World\npc\tools\patch_npc.py). The engine does the 3D
-//            sound, the music duck and the volume.
+//            sound and the music duck; flag 1 (the stock reaction lines' 5..10 u falloff) for all but overheard
+//            small talk (flag 0, 0.5..6 u, as the stock smalltalk); [npc] volume x the conversation volume
+//            (ApplyGameVolume, 2026-11-28).
 //    xaudio  lcudrive's own XAudio2 engine (a second one, as the radio's): the same paks read from
 //            <dll dir>\npc_vo\ (a loose copy), the WAV played with npc_voice_model.h Mix2 - gain by distance to
 //            the NEARER of the two players, pan by the camera's view, narrowed when the two hear it on opposite
@@ -48,8 +50,17 @@ static volatile bool g_fault = false;
 static volatile bool g_stopReq = false;
 
 // ---- the dialogue system ------------------------------------------------------------------------------------
-static const uintptr_t FN_POSPLAY = 0x0C6380;     // (conversation, pos4, 0): play at a position [P]
+static const uintptr_t FN_POSPLAY = 0x0C6380;     // (conversation, pos4, flag): play at a position [P]
 typedef void (__fastcall* PosPlayFn)(uint8_t* conv, const float* p4, uint8_t flag);
+// [P exe bytes 2026-11-28, Notes 62 §12] flag -> conv+0x20; the line setup (state 3, 0x1400C88F6) sets the line's
+// falloff (line+0x1E8 / +0x1EC, what SetBKConversationFallOff overrides): positional flag 0 = 0.5..6 u, flag 1 =
+// 5..10 u, a character-attached line 5..6 u. It also sets a positional conversation's volume conv+0x14 to 0.75;
+// states 4-6 hand conv+0x14 to the sound every tick (0x1400C81B0 -> 0x14041C610: sound+0x1F4, taken only in
+// 0..1, the scale on its output matrix). So [npc] volume works on this route as conv+0x14 = 0.75 x volume, at most 1.
+static const int   CONV_VOLUME = 0x14;            // float, 1.0 at construction (0x1400C0C10)
+static const int   CONV_STATE  = 0x40;            // 2 queued, 3 setup, 4 start, 5 playing, 6 after the line
+static const float CONV_POS_VOLUME = 0.75f;       // what state 3 gives every positional conversation
+
 
 enum Route : int { kGame = 0, kXa = 1 };
 static int      g_route = kGame;          // the route in force
@@ -273,6 +284,23 @@ static uint8_t* ConvOf(int line)
     return PtrOk(c) ? c : nullptr;
 }
 
+// [npc] volume on the game route: the playing lines' conversation volume, every tick after the setup state.
+static void ApplyGameVolume(float vol)
+{
+    if (!g_lib || g_route != kGame) return;
+    if (vol > 0.999f && vol < 1.001f) return;                         // 1 = the engine's own level, untouched
+    float v = CONV_POS_VOLUME * vol;
+    v = v != v || v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+    for (const npcv::Playing& p : g_mix.slot)
+    {
+        if (!p.on || p.line < 0 || p.line >= g_lib->nLines) continue;
+        uint8_t* c = ConvOf(p.line);
+        if (!c) continue;
+        const int32_t st = At<int32_t>(c, CONV_STATE);
+        if (st >= 4 && st <= 6) *reinterpret_cast<float*>(c + CONV_VOLUME) = v;
+    }
+}
+
 // ---- the listeners ---------------------------------------------------------------------------------------------
 static npcv::Listener g_ls[2];
 // The camera that looks at p (the nearest live view's camera within 12 u, backrooms.h's way) -> the listener's yaw.
@@ -316,7 +344,9 @@ static bool SayAt(int line, const float pos[3], uint8_t prio, uint64_t who, cons
         uint8_t* c = dlg ? ConvOf(line) : nullptr;
         if (!c || At<int32_t>(c, 0x40) == 2) return false;
         alignas(16) float p4[4] = { pos[0], pos[1] + 0.5f, pos[2], 1.0f };   // about mouth height
-        Fn<PosPlayFn>(FN_POSPLAY)(c, p4, 0);
+        // the falloff, the game's way (Notes 62 §12): overheard small talk as the stock smalltalk player (flag 0:
+        // falloff 0.5..6 u), every other line as the stock passer-by reaction lines of 0x1400C6BE0 (flag 1: 5..10 u)
+        Fn<PosPlayFn>(FN_POSPLAY)(c, p4, static_cast<uint8_t>(prio == npcv::P_CONVO ? 0 : 1));
     }
     else
     {
@@ -438,25 +468,43 @@ static uint8_t PlaceNow(int district, const float yp[3])
 
 static int Cat(const char* n) { return g_lib && n ? npcv::FindName(g_lib->cat, g_lib->nCats, n) : -1; }
 
+// The status line's counters (npc_voice_model.h Diag): what the next bark is for (Try), how it ended.
+static npcv::Diag g_dg;
+static uint8_t    g_try = npcv::BT_OTHER;
+static void Try(uint8_t what) { g_try = what; }
+static void Nobody(uint8_t what) { npcv::DiagTry(g_dg, what, npcv::BW_NOBODY); }
+
 // A bark of category `cat` from someone at pos (gender, and a key for "this person keeps their voice").
 static bool BarkG(const char* cat, const char* topic, uint8_t gender, uint64_t key, const float pos[3], uint32_t have, uint8_t prio,
                   bool voiceOnly = false)
 {
+    const uint8_t what = g_try;
+    g_try = npcv::BT_OTHER;
+    auto no = [&](uint8_t why) { npcv::DiagTry(g_dg, what, why); return false; };
     const int c = Cat(cat);
-    if (c < 0) return false;
+    if (c < 0) return no(npcv::BW_NOCAT);
     npcv::Query q; q.cat = c; q.topic = topic ? Cat(topic) : -1; q.have = have; q.loaded = g_loaded;
-    if (topic && q.topic < 0) return false;
+    if (topic && q.topic < 0) return no(npcv::BW_NOCAT);
     q.gender = gender;
     q.voice = npcv::VoiceOf(g_vb, key); q.voiceOnly = voiceOnly && q.voice >= 0;
     g_ap.farU = g_cfg->npc_hear;
     const npcv::Out o = npcv::Mix2(g_ap, g_ls, 2, pos);
-    if (!o.audible) return false;
+    if (!o.audible) return no(npcv::BW_INAUDIBLE);
     npcv::Gates g; g.storyTalk = vc::AnyTalking(vc::Dlg(), nullptr) && npcv::Active(g_mix) == 0;
     g.cutscene = rd::g_hold != 0; g.radio = rd::g_audible != 0;
+    // the game's own dialogue: outside story missions (Tick returns before any bark during one) that is the
+    // police radio / the stock street chatter - reactions and lines said to you go over it (11-30: 14 of 29 tries
+    // were dropped here); remarks still give way
+    if (g.storyTalk && prio < npcv::P_REACT) return no(npcv::BW_STORY);
+    if (prio >= npcv::P_REACT) g.storyTalk = false;
     const float nearU = o.nearest >= 0 ? std::sqrt((pos[0] - g_ls[o.nearest].pos[0]) * (pos[0] - g_ls[o.nearest].pos[0]) + (pos[2] - g_ls[o.nearest].pos[2]) * (pos[2] - g_ls[o.nearest].pos[2])) : 99.0f;
-    if (npcv::MayStart(g_mix, g_mp, g, prio, o.gain, pos, nearU, false) != npcv::V_PLAY) return false;
+    if (npcv::MayStart(g_mix, g_mp, g, prio, o.gain, pos, nearU, false) != npcv::V_PLAY) return no(npcv::BW_MIXER);
+    if (!npcv::BudgetAllows(g_bud, *g_mem, c, g_now, false)) return no(npcv::BW_BUDGET);
     const int line = npcv::PickLine(*g_lib, *g_mem, g_bud, q, g_now, g_r.U());
-    return line >= 0 && SayAt(line, pos, prio, key, o);
+    if (line < 0) return no(npcv::BW_NOLINE);
+    if (!SayAt(line, pos, prio, key, o)) return no(npcv::BW_PLAYFAIL);
+    npcv::DiagTry(g_dg, what, npcv::BW_SAID);
+    return true;
 }
 static uint8_t KGender(uint8_t* k)
 {
@@ -491,13 +539,36 @@ static void Scan(void* level, const float at[3], float rMin, float rMax)
             for (int c = 0; c < 3; ++c) { p[c] = At<float>(k, 0xB0 + 4 * c); const float dc = p[c] - at[c]; d2 += dc * dc; }
             const float d = std::sqrt(d2);
             if (!IsFin(d) || d < rMin || d > rMax) continue;
-            const char* name = wd::KrawlieDefName(k);
-            if (!lf::Castable(name) || wd::ContainsI(name, "cop") || wd::ContainsI(name, "officer")) continue;
+            // a person (life.h's type + name rules: no animals, crooks, guards) and not a cop (cops do not chat with you)
+            if (lf::KCastWhy(k) || life::IsCopName(wd::KrawlieDefName(k))) continue;
             K& o = g_k[g_nk++]; o.k = k; o.d = d; for (int c = 0; c < 3; ++c) o.pos[c] = p[c];
         }
     }
+    ++g_dg.scans; g_dg.lastFound = g_nk;
 }
 static int Nearest() { int b = -1; for (int i = 0; i < g_nk; ++i) if (b < 0 || g_k[i].d < g_k[b].d) b = i; return b; }
+
+// spots.h's people (the villages have no crowd: 11-30): the nearest of them standing / walking within rMax of `at`.
+static uint8_t* NearSpot(const float at[3], float rMax, float pos[3], uint8_t* gender)
+{
+    uint8_t* best = nullptr; float bd = rMax;
+    for (int i = 0; i < spm::kMaxPeople; ++i)
+    {
+        const int st = sp::g_person[i].state;
+        if (st != spm::pActing && st != spm::pWalking) continue;
+        uint8_t* ch = sp::Char(sp::g_slot[i]);
+        float q[3];
+        if (!ch || !sp::ChPos(ch, q)) continue;
+        const float d = std::sqrt((q[0] - at[0]) * (q[0] - at[0]) + (q[2] - at[2]) * (q[2] - at[2]));
+        if (d < bd) { bd = d; best = ch; for (int k = 0; k < 3; ++k) pos[k] = q[k]; }
+    }
+    if (best && gender)
+    {
+        const char* dn = CharDefName(best);
+        *gender = dn && (wd::ContainsI(dn, "female") || wd::ContainsI(dn, "girl") || wd::ContainsI(dn, "woman") || wd::ContainsI(dn, "lady")) ? npcv::kFemale : npcv::kMale;
+    }
+    return best;
+}
 
 // An event -> who reacts (npc::PlanReaction over the scanned crowd) -> the first barker says a line.
 static npc::ReactState g_rs;
@@ -510,8 +581,19 @@ static void React(void* level, const float at[3], uint8_t kind, float severity, 
     npc::Event e; e.kind = kind; e.pos = npc::Mk(at[0], at[1], at[2]); e.severity = severity; e.target = target;
     npc::Reaction r[8];
     const int k = npc::PlanReaction(g_rs, e, ppl, n, g_now, g_r, r, 8);
+    if (g_nk == 0)
+    {   // no crowd here (a village): one of spots.h's people says it, if one is near
+        float q[3]; uint8_t g = npcv::kAnyGender;
+        if (uint8_t* ch = NearSpot(at, 18.0f, q, &g)) { Try(npcv::BT_REACT); BarkG(cat, topic, g, reinterpret_cast<uint64_t>(ch), q, have, npcv::P_REACT); }
+        else Nobody(npcv::BT_REACT);
+        return;
+    }
     for (int j = 0; j < k; ++j)
-        if (r[j].barks && Bark(cat, topic, g_k[r[j].who].k, g_k[r[j].who].pos, have, npcv::P_REACT)) break;
+    {
+        if (!r[j].barks) continue;
+        Try(npcv::BT_REACT);
+        if (Bark(cat, topic, g_k[r[j].who].k, g_k[r[j].who].pos, have, npcv::P_REACT)) break;
+    }
 }
 
 // ---- overheard small talk (life.h KChat -> OnChat) --------------------------------------------------------------
@@ -528,10 +610,11 @@ static bool OnChat(uint8_t* a, uint8_t* b)
         float pa[3], pb[3];
         for (int c = 0; c < 3; ++c) { pa[c] = At<float>(a, 0xB0 + 4 * c); pb[c] = At<float>(b, 0xB0 + 4 * c); }
         g_ap.farU = g_cfg->npc_hear;
-        if (!npcv::Mix2(g_ap, g_ls, 2, pa).audible) return false;
+        if (!npcv::Mix2(g_ap, g_ls, 2, pa).audible) { npcv::DiagTry(g_dg, npcv::BT_CHAT, npcv::BW_INAUDIBLE); return false; }
         const int topic = -1;
         const npcv::ExPick xp = npcv::PickExchange(*g_lib, *g_mem, g_bud, topic, KGender(a), KGender(b), g_have, g_now, g_r.U(), Cat("smalltalk"), g_loaded);
-        if (xp.ex < 0) return false;
+        if (xp.ex < 0) { npcv::DiagTry(g_dg, npcv::BT_CHAT, npcv::BW_NOLINE); return false; }
+        npcv::DiagTry(g_dg, npcv::BT_CHAT, npcv::BW_SAID);
         Convo& cv = g_convo;
         cv = Convo{};
         cv.on = true; cv.k[0] = a; cv.k[1] = b; cv.ex = xp.ex; cv.swapped = xp.swapped;
@@ -656,7 +739,18 @@ static void Tick(void* level, float dt, const Config& cfg, bool on, const char* 
         else return;
     }
     g_bud.perHour = cfg.npc_per_hour;
+    g_mp.maxAtOnce = 3; g_mp.minApartU = 4.0f;                         // 11-30: was 2 / 6 u (mixer refusals: 8 of 29)
     Listeners();
+    if (npcv::DiagDue(g_dg, dt))                                       // the status line, once a minute
+    {
+        int loaded = 0;
+        for (int i = 0; i < g_lib->nMan; ++i) loaded += g_loaded[i] != 0;
+        char line[640];
+        npcv::DiagLine(g_dg, line, sizeof line, loaded, cfg.npc_max_loaded, g_route == kXa ? "xaudio" : "game",
+                       g_mem ? npcv::PlayedSince(*g_mem, g_now, 3600.0f) : 0);
+        Log("npc: %s%s\n", line, wd::MissionRunning() ? " (a story mission: the people are quiet)" : br::Quiet() ? " (the Backrooms)" : "");
+    }
+    ApplyGameVolume(cfg.npc_volume);                                   // [npc] volume, the game route (Notes 62 §12)
     if (g_route == kXa)
     {
         const float gate = (rd::g_hold ? 0.0f : 1.0f) * (vc::AnyTalking(vc::Dlg(), nullptr) ? 0.25f : 1.0f) * (rd::g_audible ? g_mp.radioDuck : 1.0f);
@@ -691,7 +785,7 @@ static void Tick(void* level, float dt, const Config& cfg, bool on, const char* 
     static float s_loadT = 0.0f;
     if ((s_loadT -= dt) <= 0.0f)
     {
-        s_loadT = 3.0f;
+        s_loadT = 1.5f;                                                // 11-30: was 3 s ("not loaded" refusals)
         float demand[npcv::kMaxCats] = {};
         auto want = [&](const char* n, float w) { const int c = Cat(n); if (c >= 0) demand[c] = w; };
         if (cfg.npc_reactions)
@@ -712,15 +806,45 @@ static void Tick(void* level, float dt, const Config& cfg, bool on, const char* 
     StepConvo(dt);
 
     const uint32_t nowMs = GetTickCount();
+    // co-op (2026-11-28): bumps, near misses, grudges, greetings and remarks happen round EITHER player (the
+    // person at the second controller hears them too); a crash or a punch round the player who made it
+    float p2prev[3] = {};
+    static float s_prev2[3] = {}, s_vel2[3] = {}, s_speed2 = 0.0f;
+    static bool  s_prev2Ok = false;
+    bool jumped2 = false;
+    if (coop)
+    {
+        const float* q = g_ls[1].pos;
+        for (int a = 0; a < 3; ++a) p2prev[a] = s_prev2[a];
+        jumped2 = s_prev2Ok && ((q[0] - p2prev[0]) * (q[0] - p2prev[0]) + (q[2] - p2prev[2]) * (q[2] - p2prev[2])) > 100.0f;
+        if (s_prev2Ok && dt > 0.0f && !jumped2)
+        {
+            for (int a = 0; a < 3; ++a) s_vel2[a] = s_vel2[a] * 0.7f + 0.3f * (q[a] - p2prev[a]) / dt;
+            const float s = std::sqrt(s_vel2[0] * s_vel2[0] + s_vel2[2] * s_vel2[2]);
+            s_speed2 = IsFin(s) && s < 120.0f ? s : 0.0f;
+        }
+        if (jumped2) { s_speed2 = 0.0f; for (float& v : s_vel2) v = 0.0f; }
+        for (int a = 0; a < 3; ++a) s_prev2[a] = q[a];
+        s_prev2Ok = true;
+    }
+    else s_prev2Ok = false;
+    const bool  foot[2] = { onFoot, coop && !::Player2Vehicle() };
+    const float spd[2] = { g_speed, coop ? s_speed2 : 0.0f };
+    const float* vel[2] = { g_vel, s_vel2 };
+    const bool  jmp[2] = { jumped, jumped2 };
+    const int   nPl = coop ? 2 : 1;
+    auto haveFor = [&](int i) { return (g_have & ~(npcv::T_ONFOOT | npcv::T_DRIVING)) | (foot[i] ? npcv::T_ONFOOT : npcv::T_DRIVING); };
+
     // crash / wreck just now
     static uint32_t s_inc = 0, s_punch = 0;
     const uint32_t inc = wd::g_incidentMs;
     if (cfg.npc_reactions && inc && inc != s_inc && nowMs - inc < 1500)
     {
         s_inc = inc;
+        const int by = wd::g_incidentBy == 1 && coop ? 1 : 0;
         const bool wreck = wd::g_incidentKind == 3;
         npc::Heard(g_nm, npc::EV_CRASH, wreck ? 1.6f : 0.8f);
-        React(level, yp, wreck ? npc::EV_WRECK : npc::EV_CRASH, wreck ? 1.6f : 0.8f, "react_crash", wreck ? "wreck" : nullptr, g_have);
+        React(level, g_ls[by].pos, wreck ? npc::EV_WRECK : npc::EV_CRASH, wreck ? 1.6f : 0.8f, "react_crash", wreck ? "wreck" : nullptr, haveFor(by));
         if (g_convo.on) npc::Interrupt(g_convo.talk, 2.5f);
     }
     // your fists
@@ -728,54 +852,64 @@ static void Tick(void* level, float dt, const Config& cfg, bool on, const char* 
     if (cfg.npc_reactions && pu && pu != s_punch && nowMs - pu < 1500)
     {
         s_punch = pu;
-        React(level, yp, npc::EV_PUNCH, 1.0f, "react_punch", nullptr, g_have);
+        const int by = wd::g_punchBy == 1 && coop ? 1 : 0;
+        React(level, g_ls[by].pos, npc::EV_PUNCH, 1.0f, "react_punch", nullptr, haveFor(by));
     }
     // a police chase tearing past
     static float s_chaseT = -1e9f;
-    if (cfg.npc_reactions && wd::g_shown >= 2 && !onFoot && g_speed > 6.0f && g_now - s_chaseT > 10.0f)
-    {
-        s_chaseT = g_now;
-        npc::Heard(g_nm, npc::EV_CHASE, 0.6f);
-        Scan(level, yp, 6.0f, 20.0f);
-        if (g_nk > 0) { const K& k = g_k[g_r.I(g_nk)]; Bark("react_chase", nullptr, k.k, k.pos, g_have, npcv::P_REACT); }
-    }
-    // the next three need the crowd right round you: one scan at most every 0.25 s
+    for (int i = 0; i < nPl; ++i)
+        if (cfg.npc_reactions && wd::g_shown >= 2 && !foot[i] && spd[i] > 6.0f && g_now - s_chaseT > 10.0f)
+        {
+            s_chaseT = g_now;
+            npc::Heard(g_nm, npc::EV_CHASE, 0.6f);
+            Scan(level, g_ls[i].pos, 6.0f, 20.0f);
+            if (g_nk > 0) { const K& k = g_k[g_r.I(g_nk)]; Try(npcv::BT_REACT); Bark("react_chase", nullptr, k.k, k.pos, haveFor(i), npcv::P_REACT); }
+            else Nobody(npcv::BT_REACT);
+        }
+    // the next three need the crowd right round a player: one scan each at most every 0.25 s
     static float s_scanT = 0.0f;
-    if ((s_scanT -= dt) <= 0.0f && !jumped)
+    if ((s_scanT -= dt) <= 0.0f)
     {
         s_scanT = 0.25f;
-        static float s_bumpT = -1e9f, s_missT = -1e9f;
-        if (cfg.npc_reactions && onFoot && g_speed > 2.0f && g_now - s_bumpT > 3.0f)
+        static float s_bumpT[2] = { -1e9f, -1e9f }, s_missT[2] = { -1e9f, -1e9f };
+        for (int i = 0; i < nPl; ++i)
         {
-            Scan(level, yp, 0.0f, 1.2f);
-            const int b = Nearest();
-            if (b >= 0 && g_k[b].d < 0.9f)
+            if (jmp[i]) continue;
+            const float* at = g_ls[i].pos;
+            if (cfg.npc_reactions && foot[i] && spd[i] > 2.0f && g_now - s_bumpT[i] > 3.0f)
             {
-                s_bumpT = g_now;
-                const uint64_t id = reinterpret_cast<uint64_t>(g_k[b].k);
-                const npc::Grudge& gr = npc::Bumped(g_nm, g_nmp, id, 0, g_now);
-                Bark(gr.level > 1 ? "glare_again" : "react_bumped", nullptr, g_k[b].k, g_k[b].pos, g_have, npcv::P_DIRECT, gr.level > 1);
+                Scan(level, at, 0.0f, 1.2f);
+                const int b = Nearest();
+                if (b >= 0 && g_k[b].d < 0.9f)
+                {
+                    s_bumpT[i] = g_now;
+                    const uint64_t id = reinterpret_cast<uint64_t>(g_k[b].k);
+                    const npc::Grudge& gr = npc::Bumped(g_nm, g_nmp, id, i, g_now);
+                    Try(npcv::BT_BUMP);
+                    Bark(gr.level > 1 ? "glare_again" : "react_bumped", nullptr, g_k[b].k, g_k[b].pos, haveFor(i), npcv::P_DIRECT, gr.level > 1);
+                }
             }
-        }
-        if (cfg.npc_reactions && !onFoot && g_speed > 5.0f && g_now - s_missT > 6.0f)
-        {
-            const float ahead[3] = { yp[0] + g_vel[0] * 0.3f, yp[1], yp[2] + g_vel[2] * 0.3f };
-            Scan(level, ahead, 0.0f, 3.0f);
-            const int b = Nearest();
-            if (b >= 0)
+            if (cfg.npc_reactions && !foot[i] && spd[i] > 5.0f && g_now - s_missT[i] > 6.0f)
             {
-                s_missT = g_now;
-                npc::Heard(g_nm, npc::EV_NEAR_MISS, 0.4f);
-                Bark("react_near_miss", nullptr, g_k[b].k, g_k[b].pos, g_have, npcv::P_REACT);
+                const float ahead[3] = { at[0] + vel[i][0] * 0.3f, at[1], at[2] + vel[i][2] * 0.3f };
+                Scan(level, ahead, 0.0f, 3.0f);
+                const int b = Nearest();
+                if (b >= 0)
+                {
+                    s_missT[i] = g_now;
+                    npc::Heard(g_nm, npc::EV_NEAR_MISS, 0.4f);
+                    Try(npcv::BT_REACT);
+                    Bark("react_near_miss", nullptr, g_k[b].k, g_k[b].pos, haveFor(i), npcv::P_REACT);
+                }
             }
-        }
-        // grudges: someone you bumped, passed again
-        if (cfg.npc_reactions && onFoot && npc::Grudges(g_nm, g_now) > 0)
-        {
-            Scan(level, yp, 0.0f, g_nmp.glareNearU);
-            for (int i = 0; i < g_nk; ++i)
-                if (npc::GrudgeStep(g_nm, g_nmp, reinterpret_cast<uint64_t>(g_k[i].k), g_k[i].d, g_now) == 2)
-                { Bark("glare_again", nullptr, g_k[i].k, g_k[i].pos, g_have, npcv::P_DIRECT, true); break; }
+            // grudges: someone you bumped, passed again
+            if (cfg.npc_reactions && foot[i] && npc::Grudges(g_nm, g_now) > 0)
+            {
+                Scan(level, at, 0.0f, g_nmp.glareNearU);
+                for (int j = 0; j < g_nk; ++j)
+                    if (npc::GrudgeStep(g_nm, g_nmp, reinterpret_cast<uint64_t>(g_k[j].k), g_k[j].d, g_now) == 2)
+                    { Try(npcv::BT_BUMP); Bark("glare_again", nullptr, g_k[j].k, g_k[j].pos, haveFor(i), npcv::P_DIRECT, true); break; }
+            }
         }
     }
     // a big jump: the height over its last-second floor (driving)
@@ -792,6 +926,7 @@ static void Tick(void* level, float dt, const Config& cfg, bool on, const char* 
             if (std::fabs(g_vel[1]) < 0.6f && g_airT > 0.4f && !up)
             {
                 g_air = false;
+                if (g_airT > 0.8f) { lf::g_stuntBy = 0; lf::g_stuntMs = GetTickCount() | 1u; }   // life.h: people cheer
                 if (cfg.npc_reactions && g_airT > 0.8f)
                 {
                     npc::Heard(g_nm, npc::EV_STUNT, g_airT);
@@ -802,29 +937,56 @@ static void Tick(void* level, float dt, const Config& cfg, bool on, const char* 
         }
     }
     else { g_air = false; g_yN = 0; }
-    // greetings / fans: walking, someone within 4 u
+    // greetings / fans: walking, someone within 4 u (each player in turn)
     npc::Ctx nc; nc.hour = g_hourNow; nc.weather.rain = g_rainNow; nc.place = g_placeNow;
-    nc.pl[0].on = true; nc.pl[0].speed = g_speed; nc.pl[0].vehicle = onFoot ? npc::VH_NONE : npc::VH_CAR; nc.pl[0].wanted = wd::g_shown;
+    for (int i = 0; i < nPl; ++i)
+    {
+        nc.pl[i].on = true; nc.pl[i].speed = spd[i]; nc.pl[i].vehicle = foot[i] ? npc::VH_NONE : npc::VH_CAR; nc.pl[i].wanted = wd::g_shown;
+        nc.pl[i].pos = npc::Mk(g_ls[i].pos[0], g_ls[i].pos[1], g_ls[i].pos[2]);
+    }
     nc.cutscene = rd::g_hold != 0;
     static float s_greetScan = 0.0f;
-    if (cfg.npc_greetings && onFoot && (s_greetScan -= dt) <= 0.0f && npc::MayGreet(g_gs, nc, 0, g_now))
+    static int   s_greetFor = 0;
+    if (cfg.npc_greetings && (s_greetScan -= dt) <= 0.0f)
     {
-        s_greetScan = 0.5f;
-        Scan(level, yp, 1.0f, 4.0f);
-        const int b = Nearest();
-        if (b >= 0)
+        s_greetScan = nPl > 1 ? 0.25f : 0.5f;                          // (0.5 s per player)
+        const int i = s_greetFor = nPl > 1 ? s_greetFor ^ 1 : 0;
+        if (foot[i] && npc::MayGreet(g_gs, nc, i, g_now))
         {
-            const bool fan = g_r.F() < 0.2f;
-            if (Bark(fan ? "fan_player" : "greet_player", fan && coop ? "coop" : nullptr, g_k[b].k, g_k[b].pos, g_have, npcv::P_DIRECT))
-                g_gs.last[0] = g_now;
+            Scan(level, g_ls[i].pos, 1.0f, 5.0f);
+            const int b = Nearest();
+            float q[3]; uint8_t g = npcv::kAnyGender;
+            uint8_t* vp = b < 0 ? NearSpot(g_ls[i].pos, 5.0f, q, &g) : nullptr;   // (11-30: the village people greet too)
+            if (vp)
+            {
+                const bool fan = g_r.F() < 0.2f;
+                Try(npcv::BT_GREET);
+                if (BarkG(fan ? "fan_player" : "greet_player", fan && coop ? "coop" : nullptr, g, reinterpret_cast<uint64_t>(vp), q, haveFor(i), npcv::P_DIRECT))
+                    g_gs.last[i] = g_now;
+            }
+            else if (b >= 0)
+            {
+                const bool fan = g_r.F() < 0.2f;
+                Try(npcv::BT_GREET);
+                if (Bark(fan ? "fan_player" : "greet_player", fan && coop ? "coop" : nullptr, g_k[b].k, g_k[b].pos, haveFor(i), npcv::P_DIRECT))
+                    g_gs.last[i] = g_now;
+            }
         }
     }
-    // remarks in passing: weather, the hour, a phone call, gossip (~every 60 s)
+    // remarks in passing: weather, the hour, a phone call, gossip (~every 60 s; round each player in turn;
+    // nobody round them: another look in a few seconds)
     static float s_remarkT = 30.0f;
+    static int   s_remarkFor = 0;
     if (cfg.npc_smalltalk && (s_remarkT -= dt) <= 0.0f)
     {
-        s_remarkT = g_r.R(45.0f, 80.0f);
-        Scan(level, yp, 6.0f, 18.0f);
+        s_remarkT = g_r.R(25.0f, 45.0f);                               // 11-30: was 45-80 s
+        {   // [daylife] (12-01): fewer remarks when the streets are empty (the street curve; at most x3 slower)
+            const float hr = life::HourOfPhase(lights::g_sunPhase);
+            const float m = cfg.daylife.enable && hr >= 0.0f ? life::CurveAt(cfg.daylife.c[life::dgStreet], hr) : 1.0f;
+            s_remarkT /= m > 1.0f ? 1.0f : m < 0.33f ? 0.33f : m;
+        }
+        const int i = s_remarkFor = nPl > 1 ? s_remarkFor ^ 1 : 0;
+        Scan(level, g_ls[i].pos, 3.0f, 9.0f);                          // 11-30: was 6-18 u - the game route's falloff ends at 10 u
         if (g_nk > 0)
         {
             const K& k = g_k[g_r.I(g_nk)];
@@ -832,13 +994,16 @@ static void Tick(void* level, float dt, const Config& cfg, bool on, const char* 
             const int gt = npc::GossipTopic(g_nm, &heat);
             const char* gossipTopic = gt == npc::EV_CHASE ? "chase" : gt == npc::EV_CRASH || gt == npc::EV_WRECK ? "crash" : gt == npc::EV_STUNT ? "stunt" : nullptr;
             const float r = g_r.F();
+            const uint32_t hv = haveFor(i);
             bool said = false;
-            if (gossipTopic && heat > 0.8f && r < 0.4f) said = Bark("gossip", gossipTopic, k.k, k.pos, g_have, npcv::P_AMBIENT);
-            if (!said && rd::g_rain && r < 0.7f) said = Bark(r < 0.45f ? "weather_rain" : "weather_talk", nullptr, k.k, k.pos, g_have, npcv::P_AMBIENT);
-            if (!said && r < 0.5f) said = Bark("time_remark", nullptr, k.k, k.pos, g_have, npcv::P_AMBIENT);
-            if (!said && r < 0.8f) said = Bark("phone", nullptr, k.k, k.pos, g_have, npcv::P_AMBIENT);
-            if (!said && !rd::g_rain) Bark("weather_sun", nullptr, k.k, k.pos, g_have, npcv::P_AMBIENT);
+            if (gossipTopic && heat > 0.8f && r < 0.4f) { Try(npcv::BT_REMARK); said = Bark("gossip", gossipTopic, k.k, k.pos, hv, npcv::P_AMBIENT); }
+            if (!said && rd::g_rain && r < 0.7f) { Try(npcv::BT_REMARK); said = Bark(r < 0.45f ? "weather_rain" : "weather_talk", nullptr, k.k, k.pos, hv, npcv::P_AMBIENT); }
+            if (!said && r < 0.5f) { Try(npcv::BT_REMARK); said = Bark("time_remark", nullptr, k.k, k.pos, hv, npcv::P_AMBIENT); }
+            if (!said && r < 0.8f) { Try(npcv::BT_REMARK); said = Bark("phone", nullptr, k.k, k.pos, hv, npcv::P_AMBIENT); }
+            if (!said && !rd::g_rain) { Try(npcv::BT_REMARK); said = Bark("weather_sun", nullptr, k.k, k.pos, hv, npcv::P_AMBIENT); }
+            if (!said) s_remarkT = g_r.R(8.0f, 15.0f);                 // refused (budget, mixer, not loaded): try again soon
         }
+        else { Nobody(npcv::BT_REMARK); s_remarkT = g_r.R(4.0f, 8.0f); }
     }
     // a costume change: someone near notices (Chase in police blue is not news)
     {
@@ -910,6 +1075,7 @@ static void Tick(void* level, float dt, const Config& cfg, bool on, const char* 
             const char* topic = nullptr;
             if (_stricmp(cat, "newplace") == 0)
                 topic = g_placeNow == npc::kNewTown ? "portatlas" : g_placeNow == npc::kWoodsP ? "woods" : cast == spm::cPassengers ? "trains" : nullptr;
+            Try(npcv::BT_SPOT);
             BarkG(cat, topic, gender, reinterpret_cast<uint64_t>(ch), q, g_have, npcv::P_AMBIENT);
         }
     }

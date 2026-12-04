@@ -70,6 +70,16 @@
 //                            the same writer, the same sentinel; 0 = nothing drawn
 //                            sentinel 246813.75 from ShaderFixes/backrooms_fx.ini (nothing written without it).
 //                            (10.xyzw / 11.x = gfx1 lens block, 11.w its sentinel - gfx.h writes those itself.)
+//     18.xyzw-21.xyz         RAIN3: camera pos + valid, screen x + look, screen y, forward; 21.w sentinel 53197.8125 -
+//                            lcudrive (rain3.h, 2026-11-27) only after reading the sentinel back; 20.w = rain3b drop size x density
+//                            ([weather] rain_drop_size / rain_density, packed size*100*1000 + density*100)
+//     24.xyzw-25.xyz         TAXIUI: the Frantic Fares HUD overlay (taxiui.h, 2026-11-27); 25.w sentinel from
+//                            ShaderFixes/taxiui_fx.ini
+//     22.xyzw / 23.xy        GUESTHUD: players 3/4 badges - fourp.h HudPublish (four1 cut 29, 2026-11-27);
+//                            23.z width/height; 23.w sentinel 41927.375 from ShaderFixes/guesthud_fx.ini
+//     26.xyzw                GUESTHUD row: 26.x players 3/4 hearts packed (hp3 + 16 max3 + 256 hp4 + 4096 max4),
+//                            26.yz the stud total / 100000 and % 100000 - fourp.h HudPublish (cut 30); 26.w sentinel
+//                            41927.625 from ShaderFixes/guesthud_fx.ini (nothing written without it)
 //  The write API below has no index parameter on purpose: it writes a fixed field list
 //  and structurally cannot reach 0.x, 0.z, 0.w or anything at index 4+. The
 //  two-clocks desync taught this project what happens when two writers share a channel

@@ -130,6 +130,8 @@ static const char* const kCheered[] = { "Celebration_Low", "Wave", "Cheer_Clap" 
 static const char* const kGive[] = { "Give_Sandwich", "Wave" };
 static const char* const kListen[] = { "Talk_Listen", "Ponder", "CheckTime" };
 static const char* const kRobbed[] = { "Sad_Idle", "Shrug", "point" };
+static const char* const kStuntCheer[] = { "Cheer_Clap", "Celebration", "TakePhoto", "point", "Celebration_Low" };   // (11-30)
+static const char* const kAfterLook[] = { "Shrug", "point", "TakePhoto2", "Ponder" };
 
 // ---- wave 2 verbs (Notes\40b) ---------------------------------------------------------------------
 typedef void (__fastcall* LinkFn)(uint8_t* task, uint8_t* ch);                // 0x140102760 / 0x140B93190
@@ -290,33 +292,33 @@ static bool KChat(uint8_t* a, uint8_t* b)
 
 // ---- the crowd near you ----------------------------------------------------------------------------
 struct Cand { uint8_t* k; uint8_t* zone; int slot; float d; float pos[3]; bool cop; bool beach; };
-static const int kMaxCands = 96;
+static const int kMaxCands = 160;                // (11-30: 96 -> 160, the band is 4-45 u now)
 static Cand g_cand[kMaxCands];
 static int  g_nCand = 0, g_nCops = 0, g_nPeople = 0;
 
-// A person the director may cast: not an animal, a crook, a trainee or a guard (by the def's name).
-static bool Castable(const char* n)
+// A person the director may cast (life_model.h CastRefusal, with the krawlie's type flags: Creature / Baddie /
+// Male / Female; npc_glue.h uses it too): null = castable, else why not.
+static const char* KCastWhy(uint8_t* k)
 {
-    if (!n) return false;
-    static const char* const deny[] = { "pigeon", "seagull", "duck", "crab", "_rat", "bat", "bug", "spider", "frog", "owl",
-                                        "rabbit", "horse", "cow", "pig", "goat", "chicken", "bear", "crocodile", "krawly",
-                                        "crops", "silhouette", "prisoner", "robber", "gang", "goon", "training", "convict",
-                                        "alien", "astronaut", "guard" };
-    for (const char* d : deny) if (ContainsI(n, d)) return false;
-    return true;
+    uint8_t* x = KType(k);
+    return life::CastRefusal(wd::KrawlieDefName(k), PtrOk(x) ? At<uint8_t>(x, 0x158) : -1);
 }
+
+// ---- the once-a-minute status line (Notes 40b §11) -------------------------------------------------
+static life::Diag g_diag;
 
 static void ScanCrowd(void* level, const float yp[3], float rMin, float rMax)
 {
     g_nCand = g_nCops = g_nPeople = 0;
     uint8_t* mgr = Fn<wd::KMgrFn>(wd::FN_KMGR)(level);
     if (!PtrOk(mgr)) return;
-    int zones = 0;
+    int zones = 0, seen = 0, band = 0, byName = 0, noTurn = 0;
     for (uint8_t* z = At<uint8_t*>(mgr, 0xE0); PtrOk(z) && zones < 64; z = At<uint8_t*>(z, 8), ++zones)
     {
         uint8_t* base = At<uint8_t*>(z, 0x38);
         const int stride = At<int32_t>(z, 0x40), n = At<int32_t>(z, 0x44);
         if (!PtrOk(base) || stride < 0x100 || stride > 0x2000 || n <= 0 || n > 4096) continue;
+        seen += n;
         for (int i = 0; i < n && g_nCand < kMaxCands; ++i)
         {
             uint8_t* k = base + static_cast<size_t>(i) * static_cast<size_t>(stride);
@@ -325,15 +327,18 @@ static void ScanCrowd(void* level, const float yp[3], float rMin, float rMax)
             for (int c = 0; c < 3; ++c) { pos[c] = At<float>(k, 0xB0 + 4 * c); const float dc = pos[c] - yp[c]; d2 += dc * dc; }
             const float d = std::sqrt(d2);
             if (!IsFin(d) || d < rMin || d > rMax) continue;
+            ++band;
+            if (KCastWhy(k)) { ++byName; continue; }
+            if (!wd::KrawlieConvertible(k)) { ++noTurn; continue; }
             const char* name = wd::KrawlieDefName(k);
-            if (!Castable(name) || !wd::KrawlieConvertible(k)) continue;
             Cand& c = g_cand[g_nCand++];
             c.k = k; c.zone = z; c.slot = i; c.d = d; c.pos[0] = pos[0]; c.pos[1] = pos[1]; c.pos[2] = pos[2];
-            c.cop = ContainsI(name, "cop") || ContainsI(name, "officer");
+            c.cop = life::IsCopName(name);
             c.beach = ContainsI(name, "lifeguard") || ContainsI(name, "hula") || ContainsI(name, "surf");
             ++(c.cop ? g_nCops : g_nPeople);
         }
     }
+    life::DiagScan(g_diag, seen, band, byName, noTurn, g_nPeople, g_nCops);
 }
 
 // ---- the scenes ----------------------------------------------------------------------------------
@@ -354,6 +359,7 @@ struct Scene
     int     round;          // conversation rounds / jog legs
     float   leg;            // s to the joggers' next breather
     bool    copIn;          // the pickpocket: a cop from the crowd joined the chase
+    uint8_t* you;           // the player it was cast round (fans walk up to them; onlookers stare at them)
 };
 static Scene g_sc[kMaxScenes];
 static int   g_nSc = 0, g_nextId = 1;
@@ -371,21 +377,27 @@ static int PeopleInScenes()
 static bool Convert(const Cand& c, Person& p)
 {
     p = Person{};
-    if (!PtrOk(c.zone) || c.slot >= At<int32_t>(c.zone, 0x44)) return false;
-    if (At<uint16_t>(c.k, 0xD2) & 0xD || !Castable(wd::KrawlieDefName(c.k)) || !wd::KrawlieConvertible(c.k)) return false;
+    if (!PtrOk(c.zone) || c.slot >= At<int32_t>(c.zone, 0x44)) { ++g_diag.convertFail; return false; }
+    if (!avp::Room(avp::kLife)) { ++g_diag.convertFail; return false; }   // [traffix1] the AI avoidance table keeps traffic's share (Notes 115)
+    if (At<uint16_t>(c.k, 0xD2) & 0xD || KCastWhy(c.k) || !wd::KrawlieConvertible(c.k)) { ++g_diag.convertFail; return false; }
     uint8_t* kt = KType(c.k);
     const bool female = PtrOk(kt) && (At<uint8_t>(kt, 0x158) & 2);
     uint8_t* ch = Fn<wd::Kr2CharFn>(wd::FN_KR2CHAR)(c.k);
-    if (!PtrOk(ch) || At<uint8_t>(ch, 0x3E1)) return false;
+    if (!PtrOk(ch) || At<uint8_t>(ch, 0x3E1)) { ++g_diag.convertFail; return false; }
     reinterpret_cast<wd::ChFn>(g_base + wd::FN_TODEF)(ch);
     Fn<wd::ClearFlagFn>(wd::FN_CLEARFLAG)(ch, wd::FLAG_INVULNERABLE, &wd::kFlagLayer0);   // a converted krawlie is invulnerable
-    if (!wd::Watch(ch, &p.watch)) { OrderRelease(ch); return false; }  // no way to tell when he's gone: let him go
+    if (!wd::Watch(ch, &p.watch)) { OrderRelease(ch); ++g_diag.convertFail; return false; }  // no way to tell when he's gone: let him go
     p.ch = ch; p.def = At<void*>(ch, 0x650); p.brain = At<void*>(ch, 0x78); p.female = female;
     return true;
 }
 
-// Cast `n` people who stand near each other: a random seed, then the nearest to it within 12 u.
-static int Cast(Scene& s, int n, bool cops, bool beach)
+// Where the next scene goes (Tick sets these before a draw; life_model.h SeedWeight): the player it is cast
+// round, their heading on the ground and whether they move. placed = false (the crash onlookers): any seed.
+static float g_from[3] = {}, g_dir[2] = { 0.0f, 1.0f };
+static bool  g_moving = false;
+
+// Cast `n` people who stand near each other: a seed (placed: by SeedWeight), then the nearest to it within 12 u.
+static int Cast(Scene& s, int n, bool cops, bool beach, bool placed = true)
 {
     int idx[kMaxCast], got = 0;
     int seeds[kMaxCands], ns = 0;
@@ -394,7 +406,20 @@ static int Cast(Scene& s, int n, bool cops, bool beach)
     if (ns == 0 && beach)
         for (int i = 0; i < g_nCand; ++i) if (g_cand[i].cop == cops) seeds[ns++] = i;
     if (ns == 0) return 0;
-    const int seed = seeds[static_cast<int>(Rnd() * ns) % ns];
+    int seed = seeds[static_cast<int>(Rnd() * ns) % ns];
+    if (placed)                                                      // 12-30 u, ahead of the player, never in your face
+    {
+        float sw[kMaxCands], tot = 0.0f;
+        for (int j = 0; j < ns; ++j)
+        {
+            const Cand& q = g_cand[seeds[j]];
+            sw[j] = life::SeedWeight(q.d, q.pos[0] - g_from[0], q.pos[2] - g_from[2], g_dir[0], g_dir[1], g_moving);
+            tot += sw[j];
+        }
+        if (tot <= 0.0f) return 0;
+        float r = Rnd() * tot;
+        for (int j = 0; j < ns; ++j) { if (sw[j] <= 0.0f) continue; seed = seeds[j]; if (r < sw[j]) break; r -= sw[j]; }
+    }
     idx[got++] = seed;
     while (got < n)
     {
@@ -402,7 +427,7 @@ static int Cast(Scene& s, int n, bool cops, bool beach)
         float bd = 12.0f;
         for (int i = 0; i < g_nCand; ++i)
         {
-            if (g_cand[i].cop != cops) continue;
+            if (g_cand[i].cop != cops || (placed && g_cand[i].d < 8.0f)) continue;
             bool used = false;
             for (int j = 0; j < got; ++j) used |= idx[j] == i;
             if (used) continue;
@@ -822,19 +847,23 @@ static bool Step(Scene& s, float dt, uint8_t* you)
         return true;
 
     case life::kOnlookers:                                             // your crash: they turn, stare, film it
-        if (!PtrOk(you)) return false;
+        if (!PtrOk(you)) return false;                                 // (party = your stunt: they cheer instead)
         if (s.phase == 0) { for (int i = 0; i < s.n; ++i) Face(m[i], you); Next(s, 1); }
         else if (s.phase == 1)
         {
-            if (s.pt > 1.0f)
+            if (s.pt > (s.party ? 0.6f : 1.0f))
             {
-                for (int i = 0; i < s.n; ++i) ANY(m[i], kWatch, 2);
+                for (int i = 0; i < s.n; ++i) { if (s.party) ANY(m[i], kStuntCheer, 2); else ANY(m[i], kWatch, 2); }
                 const Person& w = m[static_cast<int>(Rnd() * s.n) % s.n];
-                vc::PedSay(vm::kWitness, w.ch, w.female);                 // one of them says what they think
+                if (!s.party) vc::PedSay(vm::kWitness, w.ch, w.female);   // one of them says what they think
                 Next(s, 2);
             }
         }
-        else return s.pt < 6.0f;
+        else if (s.phase == 2)                                          // a second look: point, film, shrug
+        {
+            if (s.pt > 3.5f) { for (int i = 0; i < s.n; ++i) if (Rnd() < 0.6f) ANY(m[i], s.party ? kCelebrate : kAfterLook, 1); Next(s, 3); }
+        }
+        else return s.pt < 3.0f;
         return true;
 
     default:
@@ -856,28 +885,140 @@ static void EndAll(const char* why) { while (g_nSc) EndScene(g_nSc - 1, why); }
 static void ForgetAll() { g_nSc = 0; }                   // a new world: the pointers mean nothing now
 
 static uint32_t      g_scanT = 0;
+
+// ---- [daylife]: the stock crowd follows the clock (2026-12-01, Notes 40b §13) ---------------------------
+//  The knob [P, Notes 76 chars_limits row 10]: a krawlie zone instance's capacity +0x48 (count +0x44, array +0x38,
+//  allocated cap x stride on its first spawn); the add (0x1406AA977 / 0x1406AAA48) refuses once count >= capacity.
+//  So lowering +0x48 stops new krawlies there and the crowd thins as people walk off and despawn out of view - no
+//  one is removed in front of anyone. Never written above the zone's own (the array's size): the own value is
+//  learnt per (zone, array) and re-learnt whenever the game resets it; written back in full at share 1 / off.
+struct ZoneRec { uint8_t* z; uint8_t* base; int own; int set; };
+static ZoneRec g_zr[128];
+static int     g_nZr = 0;
+static int     g_zThin = 0, g_zSeen = 0, g_zOwn = 0, g_zNow = 0;   // the last pass, for the hourly line
+
+static void ThinCrowd(void* level, float share)
+{
+    uint8_t* mgr = Fn<wd::KMgrFn>(wd::FN_KMGR)(level);
+    if (!PtrOk(mgr)) return;
+    ZoneRec next[128]; int nn = 0, zones = 0;
+    g_zThin = g_zSeen = g_zOwn = g_zNow = 0;
+    for (uint8_t* z = At<uint8_t*>(mgr, 0xE0); PtrOk(z) && zones < 64 && nn < 128; z = At<uint8_t*>(z, 8), ++zones)
+    {
+        uint8_t* base = At<uint8_t*>(z, 0x38);
+        const int cap = At<int32_t>(z, 0x48), n = At<int32_t>(z, 0x44);
+        if (!PtrOk(base) || cap <= 0 || cap > 4096 || n < 0) continue;  // not allocated yet: the game sets it on the first spawn
+        ZoneRec r = { z, base, cap, -1 };
+        for (int i = 0; i < g_nZr; ++i)
+            if (g_zr[i].z == z && g_zr[i].base == base && (cap == g_zr[i].set || cap == g_zr[i].own)) { r = g_zr[i]; break; }
+        const int want = life::ZoneCap(r.own, share);
+        if (cap != want) { At<int32_t>(z, 0x48) = want; }
+        r.set = want;
+        next[nn++] = r;
+        ++g_zSeen; g_zOwn += r.own; g_zNow += n; if (want < r.own) ++g_zThin;
+    }
+    for (int i = 0; i < nn; ++i) g_zr[i] = next[i];
+    g_nZr = nn;
+}
+static volatile uint32_t g_stuntMs = 0;   // npc_glue.h: a player's big jump just landed (GetTickCount | 1), and whose
+static volatile int      g_stuntBy = 0;
 static volatile bool g_stopReq = false;   // unhook: let everyone go on the next tick
 
 // Once a tick from cPopulationManager::Update (lcudrive.cpp RunLife, after wanted mode).
 //   on:      [life] enable and lcudrive on (`]`)
 //   blocked: a story mission or a wanted level - the street empties of scenes
+// Co-op (2026-11-28): the crowd is scanned round player 1 and player 2 in turn (one scan a second, so each
+// player's street gets a draw every other second); a scene ends when it is 80 u from both; a crash or a
+// punch is answered round the player who made it (wd::g_incidentBy / g_punchBy).
 static void Tick(void* level, float dt, const Config& cfg, int district, bool on, bool blocked)
 {
     uint8_t* p1 = *reinterpret_cast<uint8_t**>(g_base + eng::RVA_PLAYER1);
     if (!PtrOk(p1)) return;
     if (!g_init) { g_init = true; life::Reset(g_s, GetTickCount() | 1u); g_rng ^= GetTickCount(); }
-    g_p.maxScenes = cfg.life_max_scenes < kMaxScenes ? cfg.life_max_scenes : kMaxScenes;
+    // [daylife]: the hour on the game's clock; the scenes curve sets how many and how often (Notes 40b §13)
+    const float hour = life::HourOfPhase(lights::g_sunPhase);
+    int dayMax = cfg.life_max_scenes; float dayEvery = cfg.life_every;
+    life::ScenesFor(cfg.daylife, hour, cfg.life_max_scenes, cfg.life_every, &dayMax, &dayEvery);
+    g_p.maxScenes = dayMax < kMaxScenes ? dayMax : kMaxScenes;
     g_p.maxPeople = cfg.life_max_people;
-    g_p.every = cfg.life_every;
+    g_p.every = dayEvery;
     g_p.fights = cfg.life_fights;
     for (float& m : g_p.mult) m = 1.0f;
     if (g_tune) g_tune(g_p);                                          // [round3] NPC overhaul stage 2
-    float yp[3];
-    void* veh = PlayerVehicle();
-    void* body = veh ? wd::BodyOf(veh) : nullptr;
-    for (int k = 0; k < 3; ++k) yp[k] = body ? At<float>(body, eng::BODY_POS + 4 * k) : At<float>(p1, 0xA8 + 4 * k);
-    const float speed = body ? wd::SpeedOf(body) : 0.0f;              // (wanted.h's copy stops when wanted mode is off)
+    // the players: where, in what, how fast
+    float pp[2][3] = {};
+    bool pok[2] = { false, false };
+    void* pveh[2] = { PlayerVehicle(), nullptr };
+    uint8_t* pch[2] = { p1, wd::RawPlayer(1) };
+    for (int i = 0; i < 2; ++i) pok[i] = ap::PlayerPos(i, pp[i]);
+    if (pok[1]) pveh[1] = ::Player2Vehicle(); else pch[1] = nullptr;
+    if (!pok[0]) for (int k = 0; k < 3; ++k) pp[0][k] = At<float>(p1, 0xA8 + 4 * k);   // (as before: player 1's own)
     const uint32_t now = GetTickCount();
+    float pspeed[2] = { 0.0f, 0.0f };
+    for (int i = 0; i < 2; ++i) { void* b = pveh[i] ? wd::BodyOf(pveh[i]) : nullptr; if (b) pspeed[i] = wd::SpeedOf(b); }
+    static int s_scanFor = 0, s_nextFor = 0;                          // whose street the candidates are / the next scan's
+    if (now - g_scanT > 1000) { s_scanFor = s_nextFor == 1 && pok[1] ? 1 : 0; s_nextFor = pok[1] ? s_scanFor ^ 1 : 0; }
+    const int fi = s_scanFor == 1 && pok[1] ? 1 : 0;
+    const float* yp = pp[fi];
+    // each player's heading on the ground (smoothed; a jump of 5 u+ in a tick is a teleport, ignored) - the next
+    // scene is placed ahead of the player it is cast round (Cast, life_model.h SeedWeight)
+    static float s_hp[2][3] = {}, s_hd[2][2] = { { 0.0f, 1.0f }, { 0.0f, 1.0f } }, s_hs[2] = {};
+    static bool  s_hok[2] = { false, false };
+    for (int i = 0; i < 2; ++i)
+    {
+        if (!pok[i] && i == 1) { s_hok[1] = false; continue; }
+        const float dx = pp[i][0] - s_hp[i][0], dz = pp[i][2] - s_hp[i][2];
+        const float len = std::sqrt(dx * dx + dz * dz);
+        if (s_hok[i] && dt > 0.0f && IsFin(len) && len < 5.0f)
+        {
+            if (len > 0.002f)
+            {
+                float hx = s_hd[i][0] * 0.85f + 0.15f * dx / len, hz = s_hd[i][1] * 0.85f + 0.15f * dz / len;
+                const float h = std::sqrt(hx * hx + hz * hz);
+                if (h > 0.01f) { s_hd[i][0] = hx / h; s_hd[i][1] = hz / h; }
+            }
+            s_hs[i] = s_hs[i] * 0.9f + 0.1f * (len / dt);
+        }
+        for (int k = 0; k < 3; ++k) s_hp[i][k] = pp[i][k];
+        s_hok[i] = true;
+    }
+    for (int k = 0; k < 3; ++k) g_from[k] = yp[k];
+    g_dir[0] = s_hd[fi][0]; g_dir[1] = s_hd[fi][1];
+    g_moving = s_hs[fi] > 0.8f;
+    // 11-30: a wanted level no longer empties the street - lcudrive.cpp's `blocked` is a mission, a wanted level or
+    // the Backrooms; only a mission (or blocked without a wanted level: the Backrooms) stops the scenes now. While
+    // wanted the model draws no fights, thieves, fans or idle cops (life_model.h Weight).
+    const bool wanted = wd::g_shown > 0;
+    const bool hardBlock = blocked && (wd::MissionRunning() || !wanted);
+
+    // [daylife]: the crowd's capacity every 5 s (only lowered / given back), and a line once per in-game hour
+    {
+        static uint32_t s_thinT = 0;
+        static int s_hourLogged = -1;
+        const float share = on && !g_stopReq && !wd::MissionRunning() ? life::CrowdShare(cfg.daylife, district, hour) : 1.0f;
+        if (now - s_thinT > 5000 || (share >= 0.999f && g_nZr && g_zThin)) { s_thinT = now; ThinCrowd(level, share); }
+        const int ih = hour >= 0.0f ? static_cast<int>(hour) : -1;
+        if (cfg.daylife.log && cfg.daylife.enable && ih >= 0 && ih != s_hourLogged)
+        {
+            s_hourLogged = ih;
+            const life::DayLife& dl = cfg.daylife;
+            Log("    daylife: %02d:00 - crowd here (%s) x%.2f: %d of %d zones thinned, %d krawlies (capacity %d); street %.2f business %.2f "
+                "nightlife %.2f beach %.2f village %.2f; scenes x%.2f (max %d, every %.0f s)\n", ih,
+                life::kDayGroupName[life::GroupOfDistrict(district)], share, g_zThin, g_zSeen, g_zNow, g_zOwn,
+                life::CurveAt(dl.c[life::dgStreet], hour), life::CurveAt(dl.c[life::dgBusiness], hour), life::CurveAt(dl.c[life::dgNightlife], hour),
+                life::CurveAt(dl.c[life::dgBeach], hour), life::CurveAt(dl.c[life::dgVillage], hour), life::CurveAt(dl.c[life::dgScenes], hour),
+                g_p.maxScenes, g_p.every);
+        }
+    }
+
+    // the status line, once a minute
+    if (life::DiagDue(g_diag, dt))
+    {
+        const bool any = g_diag.scans > 0 || g_diag.why[life::kWhyBlocked] > 0;
+        char line[640];
+        life::DiagLine(g_diag, line, sizeof line);
+        if (any && cfg.life_enable) Log("    life: %s\n", line);
+    }
 
     // the crowd's own reactions, scenes or not (no one is converted): a police chase tearing through
     // makes people run; so does your crash into them; your fists make them scatter
@@ -885,34 +1026,43 @@ static void Tick(void* level, float dt, const Config& cfg, int district, bool on
     {
         static uint32_t s_chaseT = 0, s_screamT = 0, s_crash = 0, s_punch = 0, s_logT[3] = {};
         auto note = [&](int i, const char* what) { if (now - s_logT[i] > 30000) { s_logT[i] = now; Log("    life: %s\n", what); } };
-        if (wd::g_shown >= 2 && veh && speed > 6.0f && now - s_chaseT > 1500)
-        {
-            s_chaseT = now;
-            const bool scream = now - s_screamT > 6000;
-            if (scream) s_screamT = now;
-            Panic(level, yp, 14.0f, scream);
-            note(0, "the crowd screams and runs from the police chase");
-        }
+        for (int i = 0; i < 2; ++i)
+            if (wd::g_shown >= 2 && pveh[i] && pspeed[i] > 10.0f && now - s_chaseT > 1500)
+            {   // (11-29: 14 u / 6 u/s made every pedestrian near any car you drove at wanted 2+ dive - the panic hook
+                //  runs the same run-away 0x1400ADD40 the crowd's car dodge does; now a real chase only, close by)
+                s_chaseT = now;
+                const bool scream = now - s_screamT > 6000;
+                if (scream) s_screamT = now;
+                Panic(level, pp[i], 7.0f, scream);
+                note(0, "the crowd screams and runs from the police chase");
+            }
         // (a scream when you run someone over or wreck the car; a fender-bender just makes them back off)
         const uint32_t inc = wd::g_incidentMs;
         if (inc && inc != s_crash && now - inc < 1000 && now - s_crash > 4000)
         {
             s_crash = inc;
-            Panic(level, yp, 10.0f, wd::g_incidentKind != 2);
+            const int by = wd::g_incidentBy == 1 && pok[1] ? 1 : 0;
+            // a wreck (3) clears the street; a run-over (1) or a bump (2) only the few right there - the ragdoll
+            // victim is the show, not a crowd diving at once (11-29: 10 u for every run-over)
+            const int kind = wd::g_incidentKind;
+            Panic(level, pp[by], kind == 3 ? 10.0f : 4.0f, kind == 3);
             note(1, "people back away from your crash");
         }
         const uint32_t punch = wd::g_punchMs;
         if (punch && punch != s_punch && now - punch < 1000 && now - s_punch > 1000)
         {
             s_punch = punch;
-            Scatter(level, p1, yp, 9.0f);
+            const int by = wd::g_punchBy == 1 && pok[1] ? 1 : 0;
+            Scatter(level, pch[by], pp[by], 9.0f);
             note(2, "the crowd scatters from your punches or shots");
         }
     }
 
-    if (!on || blocked || g_stopReq)
+    if (!on || hardBlock || g_stopReq)
     {
-        if (g_nSc) EndAll(g_stopReq ? "lcudrive unhooked" : blocked ? "a mission or a wanted level" : "life is off");
+        if (g_nSc) EndAll(g_stopReq ? "lcudrive unhooked" : hardBlock ? "a mission" : "life is off");
+        static uint32_t s_offT = 0;                                    // (counted once a second)
+        if (now - s_offT > 1000) { s_offT = now; if (hardBlock && on) life::DiagWhy(g_diag, life::kWhyBlocked); else ++g_diag.off; }
         return;
     }
 
@@ -936,68 +1086,116 @@ static void Tick(void* level, float dt, const Config& cfg, int district, bool on
             }
         if (s.type == life::kJog || s.type == life::kThief)           // a scene on the move goes where its lead goes
             for (int c = 0; c < 3; ++c) s.anchor[c] = At<float>(s.m[0].ch, 0xA8 + 4 * c);
-        float d2 = 0.0f;
-        for (int c = 0; c < 3; ++c) { const float dc = s.anchor[c] - yp[c]; d2 += dc * dc; }
+        float dMin = 1e9f;                                             // the nearer player
+        for (int p = 0; p < 2; ++p)
+        {
+            if (p == 1 && !pok[1]) continue;
+            float d2 = 0.0f;
+            for (int c = 0; c < 3; ++c) { const float dc = s.anchor[c] - pp[p][c]; d2 += dc * dc; }
+            if (d2 < dMin) dMin = d2;
+        }
         const int need = s.type == life::kPhone || s.type == life::kGag || s.type == life::kFans ? 1 : 2;
         if (s.n < need) { EndScene(i, "its people are gone"); continue; }
-        if (std::sqrt(d2) > 80.0f) { EndScene(i, "you left"); continue; }
+        if (std::sqrt(dMin) > 80.0f) { EndScene(i, "you left"); continue; }
         if (s.t > 120.0f) { EndScene(i, "the watchdog"); continue; }
-        if (!Step(s, dt, p1)) EndScene(i, "done");
+        uint8_t* you = s.you == pch[0] || (s.you && s.you == pch[1]) ? s.you : p1;   // (player 2 gone: player 1)
+        if (!Step(s, dt, you)) EndScene(i, "done");
     }
 
-    // your crash just now: a few people nearby turn and stare (at most one such crowd every 20 s)
+    // your crash just now: a few people nearby turn and stare (at most one such crowd every 10 s; was 20)
     static uint32_t s_incident = 0, s_lastOnlookers = 0;
     const uint32_t inc = wd::g_incidentMs;
-    if (inc && inc != s_incident && now - inc < 1500 && now - s_lastOnlookers > 20000 && g_nSc < kMaxScenes &&
+    if (inc && inc != s_incident && now - inc < 1500 && now - s_lastOnlookers > 10000 && g_nSc < kMaxScenes &&
         PeopleInScenes() + 2 <= g_p.maxPeople)
     {
         s_incident = inc;
-        ScanCrowd(level, yp, 5.0f, 26.0f);
+        const int by = wd::g_incidentBy == 1 && pok[1] ? 1 : 0;
+        ScanCrowd(level, pp[by], 5.0f, 26.0f);
         g_scanT = 0;                                                   // the regular scan again next tick
         Scene& o = g_sc[g_nSc];
         o = Scene{};
-        o.type = life::kOnlookers; o.id = g_nextId++;
+        o.type = life::kOnlookers; o.id = g_nextId++; o.you = pch[by];
         const int want = g_p.maxPeople - PeopleInScenes() >= 3 ? 3 : 2;
-        if (Cast(o, want, false, false) >= 2)
+        if (Cast(o, want, false, false, false) >= 2)
         {
-            ++g_nSc; s_lastOnlookers = now;
-            Log(">>> life: onlookers %d - %d people stop to stare at your crash\n", o.id, o.n);
+            ++g_nSc; s_lastOnlookers = now; ++g_diag.onlookers;
+            Log(">>> life: onlookers %d - %d people stop to stare at %s crash\n", o.id, o.n, by ? "player 2's" : "your");
+        }
+        else for (int j = 0; j < o.n; ++j) LetGo(o.m[j]);
+    }
+    // your stunt just now (a big jump; npc_glue.h sets g_stuntMs on the landing): a few people cheer, point, film
+    static uint32_t s_stunt = 0;
+    const uint32_t stunt = g_stuntMs;
+    if (stunt && stunt != s_stunt && now - stunt < 1500 && now - s_lastOnlookers > 6000 && g_nSc < kMaxScenes &&
+        PeopleInScenes() + 2 <= g_p.maxPeople)
+    {
+        s_stunt = stunt;
+        const int by = g_stuntBy == 1 && pok[1] ? 1 : 0;
+        ScanCrowd(level, pp[by], 5.0f, 30.0f);
+        g_scanT = 0;
+        Scene& o = g_sc[g_nSc];
+        o = Scene{};
+        o.type = life::kOnlookers; o.id = g_nextId++; o.you = pch[by]; o.party = true;
+        const int want = g_p.maxPeople - PeopleInScenes() >= 4 ? 4 : 2;
+        if (Cast(o, want, false, false, false) >= 2)
+        {
+            ++g_nSc; s_lastOnlookers = now; ++g_diag.onlookers;
+            Log(">>> life: onlookers %d - %d people cheer %s jump\n", o.id, o.n, by ? "player 2's" : "your");
         }
         else for (int j = 0; j < o.n; ++j) LetGo(o.m[j]);
     }
 
-    // a new one, when the scheduler says so (the crowd scanned at most once a second)
+    // a new one, when the scheduler says so (the crowd scanned at most once a second, round each player in turn)
     if (now - g_scanT > 1000)
     {
         g_scanT = now;
-        ScanCrowd(level, yp, cfg.life_min_radius, cfg.life_radius);
+        // (11-30: from 4 u - the near ones only for the crowd's chats, heard within ~6 u; scenes are seeded 10 u+)
+        ScanCrowd(level, yp, cfg.life_min_radius < 4.0f ? cfg.life_min_radius : 4.0f, cfg.life_radius);
 
         // and now and then two passers-by who happen to meet stop for a chat (the crowd's own, no one
-        // converted): a pair within 1.6 u of each other, at most one pair every few seconds
+        // converted): a pair within 1.6 u of each other, at most one pair every few seconds - the pairs nearest
+        // the player first (11-30: was the first pair found, usually too far to hear)
         static uint32_t s_kchatT = 0, s_kchatLog = 0;
         static int s_kchats = 0;
         if (cfg.life_crowd_chats && now - s_kchatT > static_cast<uint32_t>(cfg.life_crowd_chat_every * 1000.0f))
         {
+            int pi[4] = { -1, -1, -1, -1 }, pj[4] = {};
+            float pd[4] = { 1e9f, 1e9f, 1e9f, 1e9f };                  // the 4 pairs nearest the player
             for (int i = 0; i < g_nCand; ++i)
             {
-                if (g_cand[i].cop) continue;
-                int pair = -1;
-                for (int j = i + 1; j < g_nCand && pair < 0; ++j)
+                if (g_cand[i].cop || g_cand[i].d >= pd[3]) continue;
+                for (int j = i + 1; j < g_nCand; ++j)
                 {
+                    if (g_cand[j].cop) continue;
                     float d2 = 0.0f;
                     for (int k = 0; k < 3; ++k) { const float dk = g_cand[i].pos[k] - g_cand[j].pos[k]; d2 += dk * dk; }
-                    if (!g_cand[j].cop && d2 < 1.6f * 1.6f) pair = j;
+                    if (d2 >= 1.6f * 1.6f) continue;
+                    const float d = g_cand[i].d < g_cand[j].d ? g_cand[i].d : g_cand[j].d;
+                    int at = 4;
+                    while (at > 0 && d < pd[at - 1]) --at;
+                    if (at < 4)
+                    {
+                        for (int q = 3; q > at; --q) { pd[q] = pd[q - 1]; pi[q] = pi[q - 1]; pj[q] = pj[q - 1]; }
+                        pd[at] = d; pi[at] = i; pj[at] = j;
+                    }
+                    break;
                 }
-                if (pair >= 0 && KChat(g_cand[i].k, g_cand[pair].k))
+            }
+            for (int q = 0; q < 4 && pi[q] >= 0; ++q)
+            {
+                const int i = pi[q], pair = pj[q];
+                if (KChat(g_cand[i].k, g_cand[pair].k))
                 {
-                    s_kchatT = now; ++s_kchats;
+                    s_kchatT = now; ++s_kchats; ++g_diag.chats;
                     if (now - s_kchatLog > 60000)
                     {
                         s_kchatLog = now;
                         Log("    life: passers-by stop to chat (%d pairs so far)\n", s_kchats);
                     }
-                    g_cand[pair] = g_cand[--g_nCand];                  // theirs to finish: no scene casts them
-                    g_cand[i] = g_cand[--g_nCand];
+                    g_cand[i].d = g_cand[pair].d = -1.0f;              // theirs to finish: no scene casts them
+                    int kk = 0;
+                    for (int z = 0; z < g_nCand; ++z) if (g_cand[z].d >= 0.0f) g_cand[kk++] = g_cand[z];
+                    g_nCand = kk;
                     break;
                 }
             }
@@ -1006,34 +1204,41 @@ static void Tick(void* level, float dt, const Config& cfg, int district, bool on
     life::Ctx c;
     c.district = district;
     c.part = life::PartOfDay(lights::g_sunPhase);
-    c.onFoot = veh == nullptr;
-    c.speed = speed;
+    c.onFoot = pveh[fi] == nullptr;
+    c.speed = pspeed[fi];
     c.people = g_nPeople;
     c.cops = g_nCops;
+    c.wanted = wanted;
+    c.hour = cfg.daylife.enable ? hour : -1.0f;
     int cast = 0;
     const int sc = life::Pick(g_p, g_s, c, dt, g_nSc, PeopleInScenes(), &cast);
+    life::DiagWhy(g_diag, g_s.why);
     if (sc < 0 || g_nSc >= kMaxScenes) return;
     Scene& s = g_sc[g_nSc];
     s = Scene{};
     s.type = static_cast<uint8_t>(sc);
     s.id = g_nextId++;
+    s.you = pch[fi];
     s.party = sc == life::kBeach && (c.part == life::kEvening || c.part == life::kNight || lights::g_night);
     const bool cops = life::kDefs[sc].cops;
     if (Cast(s, cast, cops, sc == life::kBeach) < life::kDefs[sc].minCast)
     {
         for (int j = 0; j < s.n; ++j) LetGo(s.m[j]);
         life::Failed(g_s, sc);
+        ++g_diag.castFail;
         return;
     }
     ++g_nSc;
+    ++g_diag.started;
     float d2 = 0.0f;
     for (int k = 0; k < 3; ++k) { const float dk = s.anchor[k] - yp[k]; d2 += dk * dk; }
     char who[160] = "";
     int w = 0;
     for (int j = 0; j < s.n && w < 140; ++j)
         w += _snprintf_s(who + w, sizeof(who) - w, _TRUNCATE, "%s%s", j ? ", " : "", CharDefName(s.m[j].ch));
-    Log(">>> life: %s%s %d - %d %s (%s), %.0f u from you%s%s\n", life::kSceneName[sc], s.party ? " (party)" : "", s.id, s.n,
-        s.n == 1 ? "person" : "people", who, std::sqrt(d2),
+    _snprintf_s(g_diag.lastCast, sizeof g_diag.lastCast, _TRUNCATE, "%s: %s", life::kSceneName[sc], who);
+    Log(">>> life: %s%s %d - %d %s (%s), %.0f u from %s%s%s\n", life::kSceneName[sc], s.party ? " (party)" : "", s.id, s.n,
+        s.n == 1 ? "person" : "people", who, std::sqrt(d2), fi ? "player 2" : "you",
         district >= 0 && rd::kDistrictFill[district][0] ? ", " : "",
         district >= 0 && rd::kDistrictFill[district][0] ? rd::kDistrictFill[district] : "");
 }

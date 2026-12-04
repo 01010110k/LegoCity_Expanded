@@ -18240,7 +18240,7 @@ static const char* const kTable[] = {
   "dest, Port Atlas platform, 492.600, 3.85, -116.900, 0.0",
   "dest, Train Station set, 514.030, 3.64, -106.400, 180.0",
   "dest, Harbour square, 409.660, 2.34, -66.660, 180.0",
-  "dest, Woods West picnic, -355.000, 24.60, 178.000, 0.0",
+  "dest, Woods West picnic, -364.500, 22.80, 174.000, 65.0",
   "entry, -123.567, 877.939, -122.447, 879.059, 15.92, 3.80",
   nullptr };
 }

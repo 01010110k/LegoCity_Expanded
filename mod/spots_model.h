@@ -47,8 +47,9 @@
 
 namespace spm {
 
-enum : int { kMaxSpots = 96, kMaxPts = 512,   // [round3] was 40 / 240: env1 + fresco + marina + southwest + the Wilds + headroom
-              kMaxCars = 48, kMaxRoutes = 8, kMaxWps = 1024, kMaxPeople = 16 };
+enum : int { kMaxSpots = 160, kMaxPts = 800,   // [summit1 beauty1 2026-11-30] was 96 / 512 (94 / 403 used before Frostcap)
+             /* round3: */   // [round3] was 40 / 240: env1 + fresco + marina + southwest + the Wilds + headroom
+              kMaxCars = 64, kMaxRoutes = 8, kMaxWps = 1024, kMaxPeople = 16 };   // [gullwater1] cars was 48
 
 // ---- what a point is for ---------------------------------------------------------------------
 enum Act : int { aLook = 0, aPhoto, aWait, aWork, aSit, aEat, aFish, aScope, aPlay, aSun, aChat, kActs };
@@ -66,10 +67,10 @@ inline int ActFromName(const char* s)
 inline bool ActIsPose(int a) { return a == aSit || a == aEat || a == aFish || a == aScope || a == aSun; }
 
 // ---- who --------------------------------------------------------------------------------------
-enum Cast : int { cVisitors = 0, cFamilies, cPassengers, cWorkers, cStaff, cPicnic, cBeach, cWalkers, cRangers, cAnglers, kCasts };   // [round3] + rangers, anglers
+enum Cast : int { cVisitors = 0, cFamilies, cPassengers, cWorkers, cStaff, cPicnic, cBeach, cWalkers, cRangers, cAnglers, cMedieval, cWestern, cSpacefolk, kCasts };   // [round3] + rangers, anglers; [era1] + medieval, western, spacefolk
 inline const char* CastName(int c)
 {
-    static const char* n[] = { "visitors", "families", "passengers", "workers", "staff", "picnic", "beach", "walkers", "rangers", "anglers" };
+    static const char* n[] = { "visitors", "families", "passengers", "workers", "staff", "picnic", "beach", "walkers", "rangers", "anglers", "medieval", "western", "spacefolk" };
     return c >= 0 && c < kCasts ? n[c] : "?";
 }
 inline int CastFromName(const char* s)
@@ -113,8 +114,25 @@ inline int CastMembers(int cast, const Member** out)
         { "Collectable", "Fisherman" }, { "Pedestrian_Farmlands", "FarmerC" }, { "Pedestrian_Harbour", "Sailor" },
         { "Pedestrian_Farmlands", "Hillbilly" }, { "Pedestrian", "MaleB" },
     };
+    // [era1] era theme zones (Notes 91): people in fitting outfits.  Mostly the collectable minifigures (AITypes
+    // Character.Collectable, the class the anglers' Fisherman comes from) plus country folk / astronauts [P data, I spawn].
+    static const Member medieval[] = {
+        { "Collectable", "Highlander" }, { "Collectable", "Musketeer" }, { "Collectable", "Butcher" }, { "Collectable", "Lumberjack" },
+        { "Pedestrian_Farmlands", "FarmerA" }, { "Collectable", "Viking" }, { "Pedestrian_Farmlands", "FarmerB" }, { "Collectable", "Elf" },
+    };
+    static const Member western[] = {
+        { "Collectable", "Cowboy" }, { "Pedestrian_Farmlands", "Hillbilly" }, { "Collectable", "Bandit" }, { "Pedestrian_Farmlands", "FarmerC" },
+        { "Collectable", "Explorer" }, { "Pedestrian_Farmlands", "FarmerA" },
+    };
+    static const Member spacefolk[] = {
+        { "Collectable", "Space_man" }, { "Astronaut", "AstronautA" }, { "Collectable", "Galaxy" }, { "Astronaut", "Scientist01" },
+        { "Collectable", "Robot" }, { "Astronaut", "AstronautB" }, { "Collectable", "Alien" }, { "Astronaut", "MissionController1" },
+    };
     switch (cast)
     {
+    case cMedieval:   *out = medieval; return 8;
+    case cWestern:    *out = western; return 6;
+    case cSpacefolk:  *out = spacefolk; return 8;
     case cRangers:    *out = rangers; return 3;
     case cAnglers:    *out = anglers; return 5;
     case cPassengers: *out = passengers; return 8;
@@ -363,10 +381,63 @@ struct Params
     float fellU = 3.0f;        // this far under his spot = fell through / off
     float arriveU = 0.45f;     // this close to the point = there
     float walkShare = 0.35f;   // [spots] walk: of a group point's turns, this share is a walk
-    float actMinS = 5.0f, actMaxS = 14.0f;   // between a person's turns
+    float actMinS = 4.0f, actMaxS = 10.0f;   // between a person's turns (11-30: was 5-14 s)
     float walkSpeed = 0.55f;   // u/s, for the walk's time-out only (the game's walk is ~0.6)
     float nightShare = 0.5f;   // [spots] night: the share of each spot's people out after dark
+    // awareness (2026-11-30, Notes 51 §10): what they do about what goes on round them
+    float lookU = 5.0f;        // a player on foot this close: he turns to look at him
+    float lookOffU = 7.0f;     // ... and back to what he was doing once the player is this far
+    float lookEveryS = 2.5f;   // the look is renewed this often (the player moves)
+    float waveCoolS = 40.0f, waveChance = 0.35f;   // a wave when he first looks, at most this often
+    float fleeU = 6.0f;        // he runs this far from a danger
+    float fleeS = 6.0f;        // ... and comes back after this long (the danger gone)
+    float asideU = 2.2f;       // a slow car coming at him: he steps this far off its line
+    float asideS = 3.0f;       // ... and back after this long (the car gone)
+    float backAfterS = 1.0f;   // up again / safe again: this long, then he walks back to his point
+    // [daylife] (2026-12-01, Notes 40b §13): the share of each spot's people out at this hour (the village curve;
+    // 1 = as the data says). Over it, the extra ones go indoors - only with no player within indoorsU of them.
+    float share = 1.0f;
+    float indoorsU = 30.0f;
 };
+
+// What happens round a person this tick (spots.h fills it): kAside = a slow car is coming at him, kFlee =
+// a fast car, a crash, a blast, a fight or a chase close by.
+enum Danger : int { kNoDanger = 0, kAside = 1, kFlee = 2 };
+// What he is doing about it.
+enum React : uint8_t { rNone = 0, rKnocked, rFlee, rAside, rReturn };
+inline const char* ReactName(int r)
+{
+    static const char* n[] = { "none", "knocked down", "fleeing", "stepping aside", "going back" };
+    return r >= 0 && r <= rReturn ? n[r] : "?";
+}
+// On the ground, `dist` away from `from` (straight away; from right on top of him: along +x).
+inline void AwayPoint(const float pos[3], const float from[3], float dist, float out[3])
+{
+    float dx = pos[0] - from[0], dz = pos[2] - from[2];
+    const float l = std::sqrt(dx * dx + dz * dz);
+    if (l > 0.05f) { dx /= l; dz /= l; } else { dx = 1.0f; dz = 0.0f; }
+    out[0] = pos[0] + dx * dist; out[1] = pos[1]; out[2] = pos[2] + dz * dist;
+}
+// Off the line of a car at `from` going along dir (unit, ground): to the side of the line he is already on.
+inline void AsidePoint(const float pos[3], const float from[3], const float dir[2], float dist, float out[3])
+{
+    const float rx = pos[0] - from[0], rz = pos[2] - from[2];
+    const float side = rx * dir[1] - rz * dir[0];                      // + = his side is (dir.z, -dir.x)
+    const float s = side >= 0.0f ? 1.0f : -1.0f;
+    out[0] = pos[0] + dir[1] * s * dist; out[1] = pos[1]; out[2] = pos[2] - dir[0] * s * dist;
+}
+// The danger a car poses to someone at pos: kFlee for a fast one heading at him close by, kAside for a slow
+// one about to reach him, else none. carPos / vel on the ground plane (vel u/s).
+inline int CarDanger(const float pos[3], const float carPos[3], const float vel[2])
+{
+    const float sp = std::sqrt(vel[0] * vel[0] + vel[1] * vel[1]);
+    if (!(sp > 1.5f) || std::fabs(pos[1] - carPos[1]) > 4.0f) return kNoDanger;
+    const float dx = pos[0] - carPos[0], dz = pos[2] - carPos[2];
+    const float along = (dx * vel[0] + dz * vel[1]) / sp, side = std::fabs(dx * vel[1] - dz * vel[0]) / sp;
+    if (sp > 12.0f && along > -1.0f && along < 16.0f && side < 3.5f) return kFlee;
+    if (along > 0.0f && along < 1.0f + sp * 1.2f && along < 7.0f && side < 1.8f) return kAside;
+    return kNoDanger;
+}
 
 enum PState : int { pIdle = 0, pSpawning, pActing, pWalking, pLeaving };
 inline const char* PStateName(int s)
@@ -388,6 +459,12 @@ struct Person
     bool  posed;               // his standing order (face / pose) is in force
     bool  gesturing;           // a one-shot gesture runs
     uint32_t rng;
+    // awareness (11-30)
+    uint8_t react;             // React
+    bool  looking;             // he is turned to a player
+    float reactT;              // s in this reaction
+    float lookT;               // s to the next renewal of the look
+    float waveCool;            // s until he may wave again
 };
 inline void Reset(Person& m) { const uint32_t r = m.rng; m = Person{}; m.spot = m.pt = m.from = -1; m.rng = r ? r : 0x9E3779B9u; }
 
@@ -407,12 +484,25 @@ struct Facts                   // one person, this tick
     bool  samePm;
     bool  hold;                // another slot is spawning: do not begin
     int   wantSpot, wantPt;    // idle slots: PickSpawn's answer for this tick (-1 = nothing to do)
+    // awareness (11-30)
+    bool  knocked;             // thrown (ragdoll) / in a hit reaction / knocked down: no orders now
+    bool  lookOk;              // a player on foot near enough to matter
+    float lookD;               // ... how far, u
+    float lookAt[3];           // ... where
+    int   danger;              // Danger
+    float from[3];             // the danger's position
+    float dir[2];              // a car's ground direction of travel (unit; kAside)
 };
 
 // The spot's people limit right now (its own count, [spots] per_spot, the night share).
 inline int SpotLimit(const Spot& s, const Params& p, bool night)
 {
     int n = s.people < p.perSpot ? s.people : p.perSpot;
+    if (p.share < 0.999f && n > 0)                                      // [daylife]: the hour's share (at least 1 above 0.15)
+    {
+        const int m = static_cast<int>(std::floor(n * p.share + 0.5f));
+        n = m < 1 && p.share >= 0.15f ? 1 : m;
+    }
     if (night && n > 0)
     {
         const int m = static_cast<int>(std::floor(n * p.nightShare + 0.5f));
@@ -496,7 +586,9 @@ inline bool Strayed(const Data& d, const Person& m, const Facts& f, const Params
 
 // W must have: int Spawn(int spot, int pt, float t)  (0 ok, 1 again next tick, else failed);
 // void AbandonSpawn(); void Stand(int pt); bool Gesture(int pt); bool Walk(int pt); void Remove(const char*);
-// void Purge(); void Forget(const char*); void Dropped(); void Say(const char* fmt, ...).
+// void Purge(); void Forget(const char*); void Dropped(); void Say(const char* fmt, ...);
+// (11-30) bool Flee(const float to[3]) (a run); bool StepTo(const float to[3]) (a few steps); void LookAt(const float p[3]);
+// bool Wave().
 template <class W> inline void SetState(W&, Person& m, int s) { m.state = s; m.t = 0.0f; }
 
 template <class W> inline void Leave(W& w, Person& m, const char* why)
@@ -569,11 +661,59 @@ template <class W> inline void Tick(W& w, const Data& d, Person* people, int nPe
         if (!f.have) break;
         if (!wanted) { Leave(w, m, !f.on ? "switched off" : "a story mission started"); break; }
         if (f.nearSpot > p.farU && f.nearPerson > p.farU) { Leave(w, m, "nobody near"); break; }
-        if (Strayed(d, m, f, p))
+        if (Strayed(d, m, f, p) && !(m.react != rNone && m.reactT < 25.0f))   // (thrown / fled: he comes back first)
         {
             if (f.nearPerson > p.keepU) Leave(w, m, "strayed from the spot");
             break;                                                      // (a player is beside him: left alone)
         }
+        // [daylife]: more people at his spot than the hour wants - the last of them goes indoors (out of sight of everyone)
+        if (p.share < 0.999f && m.state == pActing && m.react == rNone && f.nearPerson > p.indoorsU)
+        {
+            int here = 0, last = -1;
+            for (int i = 0; i < nPeople; ++i)
+                if ((people[i].state == pActing || people[i].state == pWalking) && people[i].spot == m.spot) { ++here; last = i; }
+            if (here > SpotLimit(d.spots[m.spot], p, false) && last == self) { Leave(w, m, "going indoors (the hour)"); break; }
+        }
+        // ---- awareness (11-30): knocked down, a danger, then back to his point ----
+        m.reactT += f.dt;
+        if (m.waveCool > 0.0f) m.waveCool -= f.dt;
+        if (f.knocked)
+        {
+            if (m.react != rKnocked) { m.react = rKnocked; m.reactT = 0.0f; }
+            m.posed = false; m.gesturing = false; m.looking = false;
+            if (m.state == pWalking) { m.from = -1; SetState(w, m, pActing); }
+            break;                                                      // the game / the ragdoll has him: no orders
+        }
+        if (m.react == rKnocked) { m.react = rReturn; m.reactT = 0.0f; }
+        if (f.danger == kFlee && f.posKnown && m.react != rFlee)
+        {
+            float to[3]; AwayPoint(f.pos, f.from, p.fleeU, to);
+            if (w.Flee(to))
+            {
+                m.react = rFlee; m.reactT = 0.0f; m.posed = false; m.gesturing = false; m.looking = false;
+                if (m.state == pWalking) { m.from = -1; SetState(w, m, pActing); }
+            }
+        }
+        else if (f.danger == kAside && f.posKnown && (m.react == rNone || m.react == rReturn))
+        {
+            float to[3]; AsidePoint(f.pos, f.from, f.dir, p.asideU, to);
+            if (w.StepTo(to))
+            {
+                m.react = rAside; m.reactT = 0.0f; m.posed = false; m.gesturing = false; m.looking = false;
+                if (m.state == pWalking) { m.from = -1; SetState(w, m, pActing); }
+            }
+        }
+        if ((m.react == rFlee && m.reactT > p.fleeS && f.danger != kFlee) ||
+            (m.react == rAside && m.reactT > p.asideS && f.danger == kNoDanger))
+        { m.react = rReturn; m.reactT = 0.0f; }
+        if (m.react == rReturn && m.reactT >= p.backAfterS)
+        {
+            m.react = rNone; m.posed = false; m.gesturing = false;
+            const float off = f.posKnown ? Dist2(f.pos, d.pts[m.pt].pos) : 0.0f;
+            if (m.state == pActing && off > 0.8f && w.Walk(m.pt)) { m.from = -1; SetState(w, m, pWalking); }
+            break;
+        }
+        if (m.react != rNone) break;                                    // reacting: nothing else this tick
         if (m.state == pWalking)
         {
             const Pt& to = d.pts[m.pt];
@@ -600,8 +740,27 @@ template <class W> inline void Tick(W& w, const Data& d, Person* people, int nPe
             }
             break;
         }
+        // a player on foot close by: he turns to look (and now and then waves); back to his act once he has gone
+        if (!ActIsPose(d.pts[m.pt].act))
+        {
+            if (f.lookOk && f.lookD < p.lookU)
+            {
+                m.lookT -= f.dt;
+                if (!m.gesturing && m.lookT <= 0.0f)
+                {
+                    w.LookAt(f.lookAt);
+                    m.lookT = p.lookEveryS; m.looking = true; m.posed = true;
+                    if (m.waveCool <= 0.0f)
+                    {
+                        m.waveCool = p.waveCoolS;
+                        if (Rnd(m.rng) < p.waveChance && w.Wave()) { m.gesturing = true; m.t = 0.0f; }
+                    }
+                }
+            }
+            else if (m.looking && (!f.lookOk || f.lookD > p.lookOffU)) { m.looking = false; m.posed = false; m.lookT = 0.0f; }
+        }
         // acting: the standing order first (and again whenever a gesture has ended)
-        if (m.gesturing && (!f.busy || m.t > 12.0f)) { m.gesturing = false; m.posed = false; }
+        if (m.gesturing && (!f.busy || m.t > 12.0f)) { m.gesturing = false; m.posed = m.looking; }
         if (!m.posed && !m.gesturing) { w.Stand(m.pt); m.posed = true; m.t = 0.0f; }
         m.turnT -= f.dt;
         if (m.turnT <= 0.0f && !m.gesturing)

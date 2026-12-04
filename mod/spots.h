@@ -81,6 +81,16 @@ static bool        g_released = false;
 static int         g_spawnSeq = 0;
 static uint32_t    g_said = 0;               // log lines said once (bits)
 
+// ---- awareness (2026-11-30, Notes 51 §10) -----------------------------------------------------------
+//  ragdoll.h (included later) points g_heldElsewhere at rg::Managed - a person it is throwing gets no orders -
+//  and marks every blast here (g_blastMs / g_blastC) so the people near it run. The person's contexts say the
+//  rest (knocked down / in the hit reaction / airborne: no orders until he is up).
+static bool (*g_heldElsewhere)(uint8_t* ch) = nullptr;
+static volatile uint32_t g_blastMs = 0;
+static float             g_blastC[3] = {};
+static const uintptr_t ID_TAKEHIT = 0x117DB74, ID_TAKEHIT_CITY = 0x100E5B8, ID_JUMPING = 0x116AD34, ID_FALLING = 0x116AD80;
+static const int FLAG_TAKENODAMAGE = 0x39;    // hurt by nothing, but hit reactions, knock-downs and throws still play
+
 // ---- the cast: class / type -> the spawner's indices, resolved once each ---------------------------
 struct Kind { const char* cls; const char* type; int ci, ti, di; bool tried; };
 static Kind g_kind[64] = {};                     // [round3] was 40 (two more casts)
@@ -195,12 +205,15 @@ static bool FacePos(uint8_t* ch, const float p[3])
 // The anims of an act (names resolved by life.h Anim; every play is HasAnim-checked by OrderAnimN).
 static int ActAnims(int act, const char* const** out)
 {
-    static const char* const look[]  = { "LookAtObject", "PointAtObject", "LookAtObject2", "Ponder", "LookAtObject3", "point", "TakePhoto" };
+    // (11-30: the crowd's own idles added - CheckAppearance, Bubblegum, Shrug, AdmireFlower, Fan - HasAnim-checked)
+    static const char* const look[]  = { "LookAtObject", "PointAtObject", "LookAtObject2", "Ponder", "LookAtObject3", "point", "TakePhoto",
+                                         "CheckAppearance", "AdmireFlower", "Shrug" };
     static const char* const photo[] = { "TakePhoto", "PhotoPose1", "TakePhoto2", "PhotoPose2", "PointAtObject", "Wave" };
-    static const char* const wait[]  = { "CheckTime", "Queue1", "Queue2", "Ponder", "Queue3", "QueueShuffle", "Wave" };
-    static const char* const work[]  = { "point", "CheckTime", "Point2", "Ponder", "Shrug", "Wave", "point3" };
+    static const char* const wait[]  = { "CheckTime", "Queue1", "Queue2", "Ponder", "Queue3", "QueueShuffle", "Wave", "Bubblegum",
+                                         "CheckAppearance", "Fan" };
+    static const char* const work[]  = { "point", "CheckTime", "Point2", "Ponder", "Shrug", "Wave", "point3", "CheckAppearance" };
     static const char* const play[]  = { "Star_Jumps", "Celebration", "Cheer_Clap", "KeepyUppy", "Wave", "Celebration_Low", "Dance_01" };
-    static const char* const chat[]  = { "Talk", "Ponder", "Talk2", "Shrug", "Talk3", "point", "Wave", "CheckTime" };
+    static const char* const chat[]  = { "Talk", "Ponder", "Talk2", "Shrug", "Talk3", "point", "Wave", "CheckTime", "Talk_Listen", "Bubblegum" };
     static const char* const sit[]   = { "Sit_Idle", "Sitting1", "Sit_ReadPaper", "Sit_Sleepy" };
     static const char* const eat[]   = { "Sit_Eating", "Sit_Idle", "Sitting1" };
     static const char* const fish[]  = { "Fishing" };
@@ -227,6 +240,12 @@ static int ActAnims(int act, const char* const** out)
 static bool PlayAct(uint8_t* ch, int act, int loops)
 {
     const char* const* names = nullptr;
+    // after dark the standers mostly check the time or shuffle (11-30)
+    if (loops == 1 && lights::g_sunPhase > 3.3f && (act == spm::aLook || act == spm::aWait || act == spm::aWork) && spm::Rnd(g_rng) < 0.35f)
+    {
+        static const char* const night[] = { "CheckTime", "QueueShuffle", "Ponder" };
+        for (const char* nm : night) if (wd::OrderAnimN(ch, lf::Anim(nm), 1)) return true;
+    }
     const int n = ActAnims(act, &names);
     const int start = static_cast<int>(spm::Rnd(g_rng) * n) % n;
     for (int i = 0; i < n; ++i)
@@ -238,6 +257,22 @@ static bool ChPos(uint8_t* ch, float out[3])
 {
     for (int k = 0; k < 3; ++k) out[k] = At<float>(ch, 0xA8 + 4 * k);
     return IsFin(out[0]) && IsFin(out[1]) && IsFin(out[2]);
+}
+
+static uint8_t* Char(const Slot& s);
+// A chat partner: another of our people at the same spot within 3.5 u (11-30: pairs face each other and talk).
+static uint8_t* Partner(int self, float out[3])
+{
+    uint8_t* me = Char(g_slot[self]);
+    float mp[3];
+    if (!me || !ChPos(me, mp)) return nullptr;
+    for (int i = 0; i < spm::kMaxPeople; ++i)
+    {
+        if (i == self || g_person[i].spot != g_person[self].spot || g_person[i].state != spm::pActing) continue;
+        uint8_t* o = Char(g_slot[i]);
+        if (o && ChPos(o, out) && spm::Dist2(out, mp) < 3.5f) return o;
+    }
+    return nullptr;
 }
 
 static void* RouteCar(int i);            // (below: a route's car, if it is out)
@@ -297,7 +332,9 @@ struct World
                 return -3;
             }
             s.ch = ch; s.def = At<void*>(ch, 0x650);
-            if (cfg->spots_invulnerable) Fn<dn::SetFlagFn>(dn::FN_SETFLAG)(ch, dn::FLAG_INVULNERABLE, true, &dn::kLayer0);
+            // [spots] invulnerable (11-30): no damage (0x39) instead of the full invulnerability 0x59 - with 0x59 no hit
+            // reaction, knock-down or throw ever played: punched, grappled or run over, they stood and gazed
+            if (cfg->spots_invulnerable) Fn<dn::SetFlagFn>(dn::FN_SETFLAG)(ch, FLAG_TAKENODAMAGE, true, &dn::kLayer0);
             Log(">>> spots[%d]: %s.%s at %s (%.1f, %.2f, %.1f) to %s, after %.1f s, ch=%p (%s)\n", idx, k->cls, k->type,
                 d.spots[spot].name, p.pos[0], p.pos[1], p.pos[2], spm::ActName(p.act), t, ch, CharDefName(ch));
             return 0;
@@ -313,13 +350,28 @@ struct World
         if (!ch) return;
         const spm::Pt& p = cfg->spots_data.pts[pt];
         if (spm::ActIsPose(p.act) && PlayAct(ch, p.act, -1)) return;     // the pose, held until his next order
+        float q[3];
+        if (Partner(idx, q) && spm::Rnd(g_rng) < 0.6f) { FacePos(ch, q); return; }   // a neighbour: they face each other
         const float look[3] = { p.look[0], p.pos[1], p.look[1] };
         FacePos(ch, look);
     }
     bool Gesture(int pt)
     {
         uint8_t* ch = Char(S());
-        return ch && PlayAct(ch, cfg->spots_data.pts[pt].act, 1);
+        if (!ch) return false;
+        const int act = cfg->spots_data.pts[pt].act;
+        float q[3];
+        if (!spm::ActIsPose(act) && Partner(idx, q) && spm::Rnd(g_rng) < 0.5f && PlayAct(ch, spm::aChat, 1)) return true;
+        return PlayAct(ch, act, 1);
+    }
+    // awareness (11-30): a run from a danger, a few steps off a car's line, a look at a player, a wave
+    bool Flee(const float to[3]) { uint8_t* ch = Char(S()); return ch && GotoPos(ch, to, 0.6f, 4.5f); }
+    bool StepTo(const float to[3]) { uint8_t* ch = Char(S()); return ch && GotoPos(ch, to, 0.3f, 1.6f); }
+    void LookAt(const float q[3]) { if (uint8_t* ch = Char(S())) FacePos(ch, q); }
+    bool Wave()
+    {
+        uint8_t* ch = Char(S());
+        return ch && (wd::OrderAnimN(ch, lf::Anim("Wave"), 1) || wd::OrderAnimN(ch, lf::Anim("Walk_wave"), 1));
     }
     bool Walk(int pt)
     {
@@ -365,6 +417,13 @@ static spm::Params ParamsOf(const Config& cfg)
     p.perSpot = cfg.spots_per_spot;
     p.nearU = cfg.spots_near; p.farU = cfg.spots_far; p.minSpawnU = cfg.spots_min_spawn;
     p.walkShare = cfg.spots_walk; p.nightShare = cfg.spots_night;
+    // [daylife]: the village curve at this hour (Notes 40b §13); the old night share is then left out (the curve has it)
+    const float hour = life::HourOfPhase(lights::g_sunPhase);
+    if (cfg.daylife.enable && hour >= 0.0f)
+    {
+        const float s = life::CurveAt(cfg.daylife.c[life::dgVillage], hour);
+        p.share = s > 1.0f ? 1.0f : s < 0.0f ? 0.0f : s;
+    }
     return p;
 }
 
@@ -673,9 +732,37 @@ static void Tick(void* pm, float dt, const Config& cfg, bool on)
     }
     const bool settling = spm::Settling(g_settle);
     const bool live = on && cfg.spots_enable;
-    const bool night = lights::g_sunPhase > 3.3f;                        // after sunset (pi) with a margin; -1 = no clock = day
+    const bool night = lights::g_sunPhase > 3.3f && !cfg.daylife.enable;  // after sunset (pi) with a margin; -1 = no clock = day ([daylife]: the curve instead)
     const spm::Params p = ParamsOf(cfg);
     bool spawned = false;
+
+    // ---- what goes on round them (11-30): the players' cars, crashes, punches, blasts, a chase ----
+    struct Threat { float pos[3]; float vel[2]; float r; bool car; };
+    Threat th[8]; int nTh = 0;
+    bool foot[2] = { false, false };
+    {
+        const uint32_t now = GetTickCount();
+        for (int i = 0; i < 2; ++i)
+        {
+            if (!ppOk[i]) continue;
+            void* v = i == 0 ? ::PlayerVehicle() : ::Player2Vehicle();
+            foot[i] = v == nullptr;
+            void* b = v ? wd::BodyOf(v) : nullptr;
+            if (!b) continue;
+            Threat& c = th[nTh++];
+            for (int k = 0; k < 3; ++k) c.pos[k] = At<float>(b, eng::BODY_POS + 4 * k);
+            c.vel[0] = At<float>(b, eng::BODY_LINVEL); c.vel[1] = At<float>(b, eng::BODY_LINVEL + 8);
+            if (!IsFin(c.vel[0]) || !IsFin(c.vel[1])) c.vel[0] = c.vel[1] = 0.0f;
+            c.car = true;
+            const float sp2 = c.vel[0] * c.vel[0] + c.vel[1] * c.vel[1];
+            c.r = wd::g_shown >= 2 && sp2 > 64.0f ? 8.0f : 0.0f;           // a police chase: everyone near the car runs
+        }
+        auto ev = [&](const float* q, float r) { if (nTh < 8 && q) { Threat& e = th[nTh++]; e = Threat{}; for (int k = 0; k < 3; ++k) e.pos[k] = q[k]; e.r = r; } };
+        const uint32_t inc = wd::g_incidentMs, pu = wd::g_punchMs, bl = g_blastMs;
+        if (inc && now - inc < 1200) { const int by = wd::g_incidentBy == 1 && ppOk[1] ? 1 : 0; ev(ppOk[by] ? pp[by] : nullptr, wd::g_incidentKind == 3 ? 14.0f : 9.0f); }
+        if (pu && now - pu < 1200) { const int by = wd::g_punchBy == 1 && ppOk[1] ? 1 : 0; ev(ppOk[by] ? pp[by] : nullptr, 7.0f); }
+        if (bl && now - bl < 1500) ev(g_blastC, 18.0f);
+    }
 
     // ---- people ----
     uint8_t* chs[spm::kMaxPeople];
@@ -709,6 +796,30 @@ static void Tick(void* pm, float dt, const Config& cfg, bool on)
         f.hold = anySpawning && m.state != spm::pSpawning;
         f.wantSpot = i == wantSlot ? wantSpot : -1;
         f.wantPt = i == wantSlot ? wantPt : -1;
+        if (chs[i] && f.posKnown && (m.state == spm::pActing || m.state == spm::pWalking))
+        {
+            uint8_t* ch = chs[i];
+            f.knocked = (g_heldElsewhere && g_heldElsewhere(ch)) || wd::IsIn(ch, wd::CTX_KNOCKDOWN) || wd::IsIn(ch, ID_TAKEHIT) ||
+                        wd::IsIn(ch, ID_TAKEHIT_CITY) || wd::IsIn(ch, ID_JUMPING) || wd::IsIn(ch, ID_FALLING);
+            float best = 1e9f;
+            for (int k = 0; k < 2; ++k)
+                if (ppOk[k] && foot[k]) { const float dd = spm::Dist2(pp[k], f.pos); if (dd < best) { best = dd; for (int a = 0; a < 3; ++a) f.lookAt[a] = pp[k][a]; } }
+            f.lookOk = best < 12.0f; f.lookD = best;
+            for (int k = 0; k < nTh; ++k)
+            {
+                const Threat& c = th[k];
+                int dg = spm::kNoDanger;
+                if (c.car) dg = spm::CarDanger(f.pos, c.pos, c.vel);
+                if (c.r > 0.0f && spm::Dist2(f.pos, c.pos) < c.r && std::fabs(f.pos[1] - c.pos[1]) < 6.0f) dg = spm::kFlee;
+                if (dg > f.danger)
+                {
+                    f.danger = dg;
+                    for (int a = 0; a < 3; ++a) f.from[a] = c.pos[a];
+                    const float sp = std::sqrt(c.vel[0] * c.vel[0] + c.vel[1] * c.vel[1]);
+                    f.dir[0] = sp > 0.01f ? c.vel[0] / sp : 0.0f; f.dir[1] = sp > 0.01f ? c.vel[1] / sp : 1.0f;
+                }
+            }
+        }
         World w = { pm, lvl, &cfg, i, &spawned };
         spm::Tick(w, d, g_person, spm::kMaxPeople, i, p, f);
         chs[i] = Char(g_slot[i]);

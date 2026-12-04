@@ -7,6 +7,7 @@
 //   lcutool pack   <list.tsv> <out.lcupak>               lines: srcPath<TAB>payloadPath   (solid, LZMS, 8 MB chunks)
 //   lcutool unpack <pak> <destDir>                        extract + verify every file
 //   lcutool split  <file> <maxBytes>                      file -> file.001, file.002 ... (and deletes file)
+//   lcutool taxiui <gameDir> <taxiui.recipe> <out.dds>    build the Frantic Fares HUD atlas exactly as Setup does
 #include "lcurel.h"
 #include <thread>
 #include <atomic>
@@ -510,6 +511,19 @@ static int CmdSplit(const std::wstring& path, uint64_t maxBytes)
     return 0;
 }
 
+// the Frantic Fares HUD atlas exactly as Setup builds it (TaxiAtlas: the stock art checked by MD5, the output by SHA-256)
+static int CmdTaxiUI(const std::wstring& game, const std::wstring& recipePath, const std::wstring& outPath)
+{
+    std::vector<uint8_t> rc, out; std::string err;
+    if (!ReadWhole(recipePath, rc)) Die("cannot read the taxiui recipe");
+    TaxiAtlas t;
+    if (!t.Build(rc, game, out, err)) Die("taxiui: " + err);
+    File o; if (!o.OpenWrite(outPath) || !o.WriteAt(0, out.data(), out.size())) Die("cannot write the atlas");
+    uint8_t sha[32]; Sha256(out.data(), out.size(), sha);
+    printf("taxiui OK: %zu bytes, sha256 %s\n", out.size(), Hex(sha, 32).c_str());
+    return 0;
+}
+
 int wmain(int argc, wchar_t** argv)
 {
     setvbuf(stdout, nullptr, _IONBF, 0);
@@ -521,5 +535,6 @@ int wmain(int argc, wchar_t** argv)
     if (c == L"pack" && argc == 4) return CmdPack(argv[2], argv[3]);
     if (c == L"unpack" && argc == 4) return CmdUnpack(argv[2], argv[3]);
     if (c == L"split" && argc == 4) return CmdSplit(argv[2], _wcstoui64(argv[3], nullptr, 10));
+    if (c == L"taxiui" && argc == 5) return CmdTaxiUI(argv[2], argv[3], argv[4]);
     printf("bad arguments\n"); return 2;
 }

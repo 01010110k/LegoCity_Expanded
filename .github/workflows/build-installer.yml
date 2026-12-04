@@ -1,0 +1,63 @@
+# Builds Setup.exe and lcutool.exe from installer/ with MSVC and uploads them as an unsigned artifact.
+# Code signing (SignPath Foundation, once the project is accepted) signs that artifact: the step is a placeholder below.
+name: build-installer
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up MSVC (x64)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build lcutool.exe and Setup.exe
+        shell: cmd
+        working-directory: installer
+        run: |
+          if not exist out mkdir out
+          rc /nologo /fo out\lcutool.res lcutool.rc || exit /b 1
+          cl /nologo /EHa /O2 /W4 /std:c++17 /utf-8 /Foout\ /Fe:out\lcutool.exe lcutool.cpp out\lcutool.res /link /DYNAMICBASE /HIGHENTROPYVA /NXCOMPAT || exit /b 1
+          rc /nologo /fo out\setup.res setup.rc || exit /b 1
+          cl /nologo /EHa /O2 /W4 /std:c++17 /utf-8 /DUNICODE /D_UNICODE /Foout\ /Fe:out\Setup.exe setup.cpp out\setup.res /link /SUBSYSTEM:WINDOWS /DYNAMICBASE /HIGHENTROPYVA /NXCOMPAT /MANIFEST:EMBED /MANIFESTINPUT:setup.manifest user32.lib gdi32.lib comctl32.lib shell32.lib ole32.lib advapi32.lib shlwapi.lib || exit /b 1
+
+      - name: Upload the unsigned build
+        id: upload-unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer-unsigned
+          path: |
+            installer/out/Setup.exe
+            installer/out/lcutool.exe
+          if-no-files-found: error
+
+      # ---- code signing: PLACEHOLDER until SignPath Foundation accepts the project ----
+      # SignPath signs the artifact uploaded above and returns a signed one. Fill in the ids SignPath gives,
+      # add the SIGNPATH_API_TOKEN repository secret, then uncomment both steps:
+      #
+      # - name: Sign with SignPath
+      #   uses: signpath/github-action-submit-signing-request@v1
+      #   with:
+      #     api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
+      #     organization-id: '<SignPath organization id>'
+      #     project-slug: '<SignPath project slug>'
+      #     signing-policy-slug: 'release-signing'
+      #     github-artifact-id: '${{ steps.upload-unsigned.outputs.artifact-id }}'
+      #     wait-for-completion: true
+      #     output-artifact-directory: 'signed'
+      #
+      # - name: Upload the signed build
+      #   uses: actions/upload-artifact@v4
+      #   with:
+      #     name: installer-signed
+      #     path: signed/

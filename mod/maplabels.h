@@ -46,6 +46,9 @@ static CallPatch g_locPatchC = { "map loc cur", SITE_LOC_CUR, FN_LOC, nullptr, 0
 static CallPatch g_locPatchP = { "map loc ply", SITE_LOC_PLY, FN_LOC, nullptr, 0, false };
 static uintptr_t g_b = 0;
 static volatile LONG g_labelFault = 0, g_pinFault = 0;
+// [subdist1] the location line's sub-district hooks (subdist.h sets them; null = this file's own line)
+static int (*g_lineKey)(int d, const float* pos4) = nullptr;
+static const char* (*g_lineText)(int d, const char* districtText, const float* pos4) = nullptr;
 
 // ---- the fake Locators (static; what the pin code reads: vtable slot 4, +0x30, +0x88..+0x90) ----
 struct alignas(16) FakeLoc { uint8_t b[0xC0]; };
@@ -147,14 +150,15 @@ static void LabelPost(void* hud, const float* pos4)
     const int d = mlm::Classify(CellNameAt(pos4), pos4[0], pos4[1], pos4[2]);
     HudState& st = StateFor(hud);
     if (d < 0) { st.last = -1; return; }
-    if (st.last == d) return;
-    const char* s = Text(d);
+    const int key = g_lineKey ? g_lineKey(d, pos4) : d;                      // [subdist1] a new sub-district too
+    if (st.last == key) return;
+    const char* s = g_lineText ? g_lineText(d, Text(d), pos4) : Text(d);
     reinterpret_cast<SetTextFn>(g_b + FN_SETTEXT)(wa, s);
     void* wb = At<void*>(hud, HUD_TEXT_B);
     if (PtrOk(wb)) reinterpret_cast<SetTextFn>(g_b + FN_SETTEXT)(wb, s);
     At<int>(hud, HUD_DISTRICT) = 0x16;
     At<uint16_t>(hud, HUD_CELL) = 0xFFFF;
-    st.last = d;
+    st.last = key;
     Log("    maplabels: location line \"%s\" (hud %p, %s at %.0f, %.0f)\n", s, hud,
         At<int>(hud, HUD_MODE) == 1 ? "map cursor" : "player", pos4[0], pos4[2]);
 }

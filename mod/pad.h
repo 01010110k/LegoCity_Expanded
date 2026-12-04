@@ -57,9 +57,36 @@ static void Scan()
     InterlockedExchange(&g_connected, m);
 }
 
+// [padfix 2026-11-27] The game hands out its controller ports in the order the pads join, not by XInput index: its
+// table (exe+0x1A97FA0, 4 x 0x0C: +0 int device = the XInput index, +4 u8 enabled) is what decides whose pad is
+// whose. Seen in co-op: port 0 (player 1) = device 1, port 1 (player 2) = device 0 - the old lowest-port-first guess
+// then read each player's aircraft controls from the OTHER player's pad. Auto now follows the game's table whenever
+// it has any enabled port; a player without one is on the keyboard.
+static uintptr_t g_gamePorts = 0;          // absolute address of the game's port table (lcudrive.cpp sets it)
+static int GamePort(int player, bool& any)
+{
+    any = false;
+    if (!g_gamePorts) return -1;
+    int mine = -1;
+    __try
+    {
+        for (int p = 0; p < 4; ++p)
+        {
+            const int dev = *reinterpret_cast<const int*>(g_gamePorts + 0x0C * p);
+            const bool en = *reinterpret_cast<const uint8_t*>(g_gamePorts + 0x0C * p + 4) != 0;
+            if (!en || dev < 0 || dev > 3) continue;
+            any = true;
+            if (p == player) mine = dev;
+        }
+    }
+    __except (EXCEPTION_EXECUTE_HANDLER) { any = false; return -1; }
+    return mine;
+}
+
 static int PortFor(int player)
 {
     if (g_cfgPort[player] >= 0) return g_cfgPort[player] < 4 ? g_cfgPort[player] : -1;
+    { bool any = false; const int d = GamePort(player, any); if (any) return d; }
     const LONG m = g_connected;
     int ports[4], n = 0;
     for (int u = 0; u < 4; ++u) if (m & (1 << u)) ports[n++] = u;

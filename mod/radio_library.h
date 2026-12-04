@@ -9,6 +9,11 @@
 //    PostScanJob(job)   the latest job wins (an unstarted older one is dropped)
 //    TakeScanResult()   the radio thread takes a finished result (or nullptr)
 //    g_libOff           set when the scan faults: library stations talk (or play the AI songs)
+//
+//  [mymusic1] The drop-in folders, <radio root>\My Music\<Station Name>\ and \All Stations\ (loose
+//  files in My Music count as All Stations): walked by the same job (or a My-Music-only job, which
+//  leaves the library alone), sorted per station, and their folders' times handed back so the radio
+//  thread can see a change with a few attribute reads (MyMusicStamp) instead of a walk.
 // =============================================================================================
 #pragma once
 #include <objbase.h>
@@ -36,6 +41,7 @@ namespace lib {
 struct StationJob
 {
     std::string  id;
+    std::string  name;             // [mymusic1] the display name (its My Music folder)
     uint8_t      genre = radio::G_NONE;
     std::string  extra;            // genre_<id> words
     uint8_t      form = radio::PL_NONE;
@@ -50,6 +56,10 @@ struct ScanJob
     std::string skip;                          // library_skip
     int holiday = 0, month = 1, unsorted = -1; // radio::LibOptions
     std::wstring cache;                        // the cache file ("" = none)
+    // [mymusic1]
+    std::wstring myRoot;                       // <radio root>\My Music ("" = my_music = 0)
+    bool myOnly = false;                       // only My Music (the library is not walked, the cache not pruned)
+    bool myCreate = false;                     // make the missing station folders (once a session)
 };
 
 struct StationResult
@@ -58,6 +68,7 @@ struct StationResult
     std::vector<radio::Track> over;            // its playlist (folder / .m3u)
     int  overEntries = 0, overMissing = 0;
     bool overRead = false;                     // the playlist was looked at
+    std::vector<radio::Track> myOwn, myAll;    // [mymusic1] My Music\<Station>\, the All Stations files for it
 };
 
 struct ScanResult
@@ -73,6 +84,12 @@ struct ScanResult
     std::vector<std::string> notes;            // log lines the radio thread writes
     std::vector<std::string> warnings;         // ... with '!!! '
     bool fault = false;
+    // [mymusic1]
+    bool myOnly = false;
+    bool myRead = false;                       // My Music was looked at (my_music = 1)
+    int  myFiles = 0, myAllFiles = 0, myAllTagged = 0;
+    std::vector<std::wstring> myDirs;          // every folder walked under My Music (the root first)
+    uint64_t myStamp = 0;                      // MyMusicStamp(myDirs) as walked
 };
 
 static volatile LONG g_libOff = 0;             // the scan faulted: the library is off for this session
@@ -394,9 +411,11 @@ struct FoundFile { std::wstring path; uint64_t size = 0, mtime = 0; size_t root 
 
 struct WalkStats { int unplayable = 0, cloud = 0; std::unordered_map<std::wstring, int> badExt; };
 
-static void Walk(const std::wstring& dir, size_t root, const Playable& pl, std::vector<FoundFile>& out, WalkStats& ws, int depth)
+static void Walk(const std::wstring& dir, size_t root, const Playable& pl, std::vector<FoundFile>& out, WalkStats& ws, int depth,
+                 std::vector<std::wstring>* dirs = nullptr)
 {
     if (depth > 12 || out.size() >= 50000 || g_scanStop) return;
+    if (dirs && dirs->size() < 512) dirs->push_back(dir);
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileExW((dir + L"\\*").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
     if (h == INVALID_HANDLE_VALUE) return;
@@ -407,7 +426,7 @@ static void Walk(const std::wstring& dir, size_t root, const Playable& pl, std::
         if (fd.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) continue;
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
         {
-            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) Walk(dir + L"\\" + n, root, pl, out, ws, depth + 1);   // no junction loops
+            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)) Walk(dir + L"\\" + n, root, pl, out, ws, depth + 1, dirs);   // no junction loops
             continue;
         }
         const int k = pl.Index(n);
@@ -537,6 +556,139 @@ static bool ReadM3u(const std::wstring& path, std::vector<std::string>& entries,
     return true;
 }
 
+// ---- [mymusic1] My Music ----------------------------------------------------------------------------------
+// The folders' last-write times folded into one number: a file added, removed or renamed in any of them
+// (or a folder made in one) changes it. A few attribute reads - cheap enough for every few seconds.
+static uint64_t MyMusicStamp(const std::vector<std::wstring>& dirs)
+{
+    uint64_t h = 1469598103934665603ull ^ dirs.size();
+    for (const std::wstring& d : dirs)
+    {
+        WIN32_FILE_ATTRIBUTE_DATA fa;
+        uint64_t t = 0;
+        if (GetFileAttributesExW(d.c_str(), GetFileExInfoStandard, &fa))
+            t = ((static_cast<uint64_t>(fa.ftLastWriteTime.dwHighDateTime) << 32) | fa.ftLastWriteTime.dwLowDateTime) ^ 0x5bd1e995ull;
+        h = (h ^ t) * 1099511628211ull;
+    }
+    return h;
+}
+
+static void ScanMyMusic(const ScanJob& job, ScanResult* r, const Playable& pl, TagSource& ts, const radio::GenreClassifier& gc)
+{
+    std::wstring root = job.myRoot;
+    while (root.size() > 3 && (root.back() == L'\\' || root.back() == L'/')) root.pop_back();
+    if (root.empty()) return;
+    r->myRead = true;
+    std::vector<std::string> names, ids;
+    std::vector<uint8_t> genres;
+    for (const StationJob& sj : job.stations) { names.push_back(sj.name); ids.push_back(sj.id); genres.push_back(sj.genre); }
+    DWORD a = GetFileAttributesW(root.c_str());
+    if (job.myCreate)
+    {
+        // the folders a player drops files into: made when missing (a read-only game folder: left as is)
+        if (a == INVALID_FILE_ATTRIBUTES && CreateDirectoryW(root.c_str(), nullptr)) a = GetFileAttributesW(root.c_str());
+        if (a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY))
+        {
+            int made = 0;
+            std::vector<std::wstring> want;
+            for (const std::string& n : names) { const std::string f = radio::MyMusicFolderName(n); if (!f.empty()) want.push_back(FromUtf8(f)); }
+            want.push_back(L"All Stations");
+            for (const std::wstring& w : want)
+            {
+                const std::wstring d = root + L"\\" + w;
+                if (GetFileAttributesW(d.c_str()) == INVALID_FILE_ATTRIBUTES && CreateDirectoryW(d.c_str(), nullptr)) ++made;
+            }
+            if (made) r->notes.push_back("radio: my music: made " + std::to_string(made) + " station folders in " + ToUtf8(root));
+        }
+    }
+    r->myDirs.push_back(root);
+    if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_DIRECTORY)) { r->myStamp = MyMusicStamp(r->myDirs); return; }
+
+    // the subfolders (one per station, All Stations) and loose files (= All Stations)
+    std::vector<std::pair<int, FoundFile>> files;              // (station / kMyAll, file)
+    std::vector<std::pair<int, std::wstring>> subs;
+    std::vector<std::string> unknown;
+    WalkStats ws;
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileExW((root + L"\\*").c_str(), FindExInfoBasic, &fd, FindExSearchNameMatch, nullptr, 0);
+    if (h != INVALID_HANDLE_VALUE)
+    {
+        do
+        {
+            const wchar_t* n = fd.cFileName;
+            if (n[0] == L'.' && (n[1] == 0 || (n[1] == L'.' && n[2] == 0))) continue;
+            if (fd.dwFileAttributes & (FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM)) continue;
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+            {
+                if (fd.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) continue;
+                const int m = radio::MyMusicMatch(ToUtf8(n), names, ids);
+                if (m == -1) { unknown.push_back(ToUtf8(n)); r->myDirs.push_back(root + L"\\" + n); continue; }
+                subs.push_back({ m, root + L"\\" + n });
+                continue;
+            }
+            const int k = pl.Index(n);
+            if (k < 0) continue;
+            if (!pl.ok[k]) { ++ws.unplayable; ++ws.badExt[kCandidates[k]]; continue; }
+            if (fd.dwFileAttributes & (FILE_ATTRIBUTE_OFFLINE | 0x00040000 | 0x00400000)) { ++ws.cloud; continue; }
+            FoundFile f;
+            f.path = root + L"\\" + n;
+            f.size = (static_cast<uint64_t>(fd.nFileSizeHigh) << 32) | fd.nFileSizeLow;
+            f.mtime = (static_cast<uint64_t>(fd.ftLastWriteTime.dwHighDateTime) << 32) | fd.ftLastWriteTime.dwLowDateTime;
+            files.push_back({ radio::kMyAll, f });
+        } while (!g_scanStop && FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    for (const auto& sb : subs)
+    {
+        if (g_scanStop) break;
+        std::vector<FoundFile> ff;
+        Walk(sb.second, 0, pl, ff, ws, 0, &r->myDirs);
+        for (const FoundFile& f : ff) files.push_back({ sb.first, f });
+    }
+    std::vector<int> targets;
+    std::vector<int> perStation(r->st.size(), 0);
+    for (const auto& pf : files)
+    {
+        if (g_scanStop) break;
+        const FoundFile& f = pf.second;
+        const Tags& t = ts.Get(f.path, f.size, f.mtime);
+        if (t.flags & TF_DRM) { ++r->drm; continue; }
+        const radio::Track tr = ToTrack(f.path, t);
+        ++r->myFiles;
+        if (pf.first >= 0 && pf.first < static_cast<int>(r->st.size()))
+        {
+            r->st[pf.first].myOwn.push_back(tr);
+            ++perStation[pf.first];
+            continue;
+        }
+        ++r->myAllFiles;
+        std::vector<std::string> gv;
+        size_t s0 = 0;
+        while (s0 <= t.genre.size()) { size_t b = t.genre.find(';', s0); if (b == std::string::npos) b = t.genre.size(); if (b > s0) gv.push_back(t.genre.substr(s0, b - s0)); s0 = b + 1; }
+        radio::MyAllTargets(gc, gv, genres, targets);
+        size_t music = 0;
+        for (uint8_t g : genres) if (g != radio::G_TALK) ++music;
+        if (targets.size() < music) ++r->myAllTagged;
+        for (int si : targets) if (si >= 0 && si < static_cast<int>(r->st.size())) r->st[si].myAll.push_back(tr);
+    }
+    std::string per;
+    for (size_t i = 0; i < perStation.size(); ++i)
+        if (perStation[i]) { if (!per.empty()) per += ", "; per += names[i] + " " + std::to_string(perStation[i]); }
+    r->notes.push_back("radio: my music: " + ToUtf8(root) + " - " + std::to_string(r->myFiles) + " files" +
+                       (per.empty() ? std::string() : " (" + per + ")") + ", All Stations " + std::to_string(r->myAllFiles) +
+                       (r->myAllTagged ? " (" + std::to_string(r->myAllTagged) + " placed by their genre tag)" : std::string()));
+    for (const std::string& u : unknown)
+        r->warnings.push_back("radio: my music: the folder \"" + u + "\" matches no station - name it after one (e.g. \"" +
+                              (names.empty() ? std::string("Crash Radio") : radio::MyMusicFolderName(names[0])) + "\") or \"All Stations\"");
+    if (ws.unplayable)
+    {
+        std::string ext;
+        for (const auto& kv : ws.badExt) { if (!ext.empty()) ext += ", "; ext += ToUtf8(kv.first) + " " + std::to_string(kv.second); }
+        r->warnings.push_back("radio: my music: " + std::to_string(ws.unplayable) + " files Windows can't play here (" + ext + ")");
+    }
+    r->myStamp = MyMusicStamp(r->myDirs);
+}
+
 // ---- one job --------------------------------------------------------------------------------------------
 static ScanResult* RunJob(const ScanJob& job)
 {
@@ -552,7 +704,13 @@ static ScanResult* RunJob(const ScanJob& job)
     for (const auto& kv : cache) names[kv.first] = kv.first;
     std::unordered_map<std::wstring, char> seen;
     TagSource ts; ts.cache = &cache; ts.names = &names; ts.seen = &seen; ts.hc = &hc;
+    r->myOnly = job.myOnly;
+    radio::GenreClassifier gc;
+    for (const StationJob& sj : job.stations) if (sj.genre < 8 && !sj.extra.empty()) gc.AddWords(sj.extra, sj.genre);
+    gc.AddSkip(job.skip);
 
+    if (!job.myOnly)
+    {
     // 1. the genre pools: every file under the music folders
     std::vector<std::wstring> roots = MusicRoots(job.roots, r->rootsNote);
     r->roots = static_cast<int>(roots.size());
@@ -571,9 +729,6 @@ static ScanResult* RunJob(const ScanJob& job)
     r->unplayable = ws.unplayable; r->cloud = ws.cloud;
     for (const auto& kv : ws.badExt) { if (!r->unplayableExt.empty()) r->unplayableExt += ", "; r->unplayableExt += ToUtf8(kv.first) + " " + std::to_string(kv.second); }
 
-    radio::GenreClassifier gc;
-    for (const StationJob& sj : job.stations) if (sj.genre < 8 && !sj.extra.empty()) gc.AddWords(sj.extra, sj.genre);
-    gc.AddSkip(job.skip);
     std::vector<radio::LibTrack> lt;
     std::vector<size_t> ltFile;
     lt.reserve(files.size());
@@ -676,13 +831,19 @@ static ScanResult* RunJob(const ScanJob& job)
             else r->notes.push_back("radio: library: playlist_" + sj.id + ": " + ToUtf8(sj.list) + " - " + std::to_string(sr.over.size()) + " files");
         }
     }
+    }   // !myOnly
 
-    // 3. the cache: files no longer seen leave it; written only when something changed
-    for (auto it = cache.begin(); it != cache.end();)
-    {
-        if (!seen.count(it->first)) { it = cache.erase(it); ts.dirty = true; }
-        else ++it;
-    }
+    // 2b. [mymusic1] the drop-in folders
+    if (!job.myRoot.empty() && !g_scanStop) ScanMyMusic(job, r, pl, ts, gc);
+
+    // 3. the cache: files no longer seen leave it (not after a My-Music-only job: it saw only those);
+    //    written only when something changed
+    if (!job.myOnly)
+        for (auto it = cache.begin(); it != cache.end();)
+        {
+            if (!seen.count(it->first)) { it = cache.erase(it); ts.dirty = true; }
+            else ++it;
+        }
     if (ts.dirty && !g_scanStop && !job.cache.empty() && !SaveCache(job.cache, cache, names))
         r->warnings.push_back("radio: library: can't write the cache " + ToUtf8(job.cache) + " (the next start reads every file again)");
     r->cached = ts.cached; r->read = ts.read;

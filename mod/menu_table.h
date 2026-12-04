@@ -84,6 +84,12 @@ static const Choice kCh_set_wanted[] = {
     { "4", nullptr, nullptr, "4", nullptr, false },
     { "5", nullptr, nullptr, "5", nullptr, false },
 };
+static const Choice kCh_radio_music[] = {
+    { "ai", nullptr, nullptr, "AI Songs", nullptr, false },
+    { "library", nullptr, nullptr, "My Music Files", nullptr, false },
+    { "service", nullptr, nullptr, "Music App", nullptr, false },
+    { "talk", nullptr, nullptr, "Talk Only", nullptr, false },
+};
 static const Choice kCh_radio_buttons[] = {
     { "DRIGHT", "DLEFT", "LCUD_V_DPAD", "D-Pad", nullptr, false },
     { "NONE", "NONE", "OFF", "Off", nullptr, false },
@@ -296,6 +302,9 @@ static const Item kItems[] = {
     { "radio", 3, kToggle, fInt, MT_CFG(radio_enable), 0xFFFF, { "radio", "enable" }, { { nullptr, nullptr }, { nullptr, nullptr } }, 0.0f, 0.0f, 0.0f, fmtNone,
       "1", nullptr, 0,
       "LCUD_L_RADIO", "Car Radio", nullptr, "LCUD_H_RADIO", "Six stations of songs, hosts and news in every vehicle.", nullptr, nullptr, nullptr, false },
+    { "radio_music", 3, kChoice, fStr, MT_CFG(radio_music), 0xFFFF, { "radio", "music" }, { { nullptr, nullptr }, { nullptr, nullptr } }, 0.0f, 0.0f, 0.0f, fmtNone,
+      "ai", kCh_radio_music, 4,
+      "LCUD_L_RADIO_MUSIC", "Radio Music", nullptr, "LCUD_H_RADIO_MUSIC", "AI songs, your music files sorted by genre, your music app (Spotify etc.) or just the DJ.", nullptr, nullptr, nullptr, false },
     { "radio_volume", 3, kSlider, fFloat, MT_CFG(radio_volume), 0xFFFF, { "radio", "volume" }, { { nullptr, nullptr }, { nullptr, nullptr } }, 0.0f, 1.5f, 0.1f, fmtPct,
       "0.8", nullptr, 0,
       "LCUD_L_RADIO_VOLUME", "Radio Volume", nullptr, "LCUD_H_RADIO_VOLUME", "How loud the radio plays (on top of the game's own Volume).", nullptr, nullptr, nullptr, false },
@@ -359,7 +368,7 @@ static const Item kItems[] = {
     { "pad_p2", 3, kChoice, fPort, MT_CFG(coop_pad_p2), 0xFFFF, { "coop", "pad_p2" }, { { nullptr, nullptr }, { nullptr, nullptr } }, 0.0f, 0.0f, 0.0f, fmtNone,
       "auto", kCh_pad_p2, 6,
       "LCUD_L_PAD_P2", "Player 2 Controller", nullptr, "LCUD_H_PAD_P2", "Which controller is player 2's for the mod's extra buttons.", nullptr, nullptr, nullptr, false },
-    { "split_cuts", 3, kToggle, fInt, MT_CFG(coop_split_cuts), 0xFFFF, { "coop", "split_cuts" }, { { nullptr, nullptr }, { nullptr, nullptr } }, 0.0f, 0.0f, 0.0f, fmtNone,
+    { "split_cuts", 6, kToggle, fInt, MT_CFG(coop_split_cuts), 0xFFFF, { "coop", "split_cuts" }, { { nullptr, nullptr }, { nullptr, nullptr } }, 0.0f, 0.0f, 0.0f, fmtNone,
       "1", nullptr, 0,
       "LCUD_L_SPLIT_CUTS", "Split Cut-scenes", nullptr, "LCUD_H_SPLIT_CUTS", "A cut-scene in one player's view only freezes that player.", nullptr, nullptr, nullptr, false },
     { "people_talk", 4, kToggle, fInt, MT_CFG(npc_voices), 0xFFFF, { "npc", "voices" }, { { nullptr, nullptr }, { nullptr, nullptr } }, 0.0f, 0.0f, 0.0f, fmtNone,
@@ -416,9 +425,9 @@ static const Item kItems[] = {
 };
 #undef MT_CFG
 // items whose labels ship no text row (the DLL's English is what the menu shows): the label check skips them
-static const char* const kNoRowIds[] = { "sharks", "backrooms", "backrooms_statues", "backrooms_handicam", "backrooms_leave", "station_return", "jetpack_unlimited", "mission_stock", "busted_outside", "mission_news", "places_life", "places_people", "places_traffic", "graphics", "camera_feel", "night_glow", "sun_rays", "ray_traced", "people_talk", "how_chatty", "animals", "frame_counter", "auto_graphics", "distance_blur", "rain", "fog", "village_weather", "engine_rain", nullptr };
+static const char* const kNoRowIds[] = { "sharks", "backrooms", "backrooms_statues", "backrooms_handicam", "backrooms_leave", "station_return", "jetpack_unlimited", "mission_stock", "busted_outside", "radio_music", "mission_news", "places_life", "places_people", "places_traffic", "graphics", "camera_feel", "night_glow", "sun_rays", "ray_traced", "people_talk", "how_chatty", "animals", "frame_counter", "auto_graphics", "distance_blur", "rain", "fog", "village_weather", "engine_rain", nullptr };
 #undef MT_OFF
-static const int kNumItems = 79;
+static const int kNumItems = 80;
 
 // the other strings (page title, toasts, confirms, value names), English fallback
 struct Text { const char* key; const char* en; };

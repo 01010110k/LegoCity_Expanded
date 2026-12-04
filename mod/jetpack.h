@@ -38,8 +38,11 @@ static const uintptr_t ID_JUMPING = 0x116AD34, ID_FALLING = 0x116AD80, ID_SWIMMI
                        ID_DEATH = 0x116A9F8, ID_JUMP = 0x117DA10, ID_HOVERUP = 0x117DBDC;
 static const uintptr_t JP_STATE = 0x78, JP_FUEL = 0x7C, JP_MAX = 0x88, JP_HEIGHT = 0x8C, JP_TARGET = 0x90;
 
-static void*  g_last = nullptr;                                    // the current flight's add-on
-static float  g_ceiling = 0.0f;                                    // its first take-off target
+// [parity1] per player (ch+0x3E3 slot 0..3; anything else shares slot 0): with two players in the air at once,
+// one player's take-off no longer replaces the other's ceiling
+static void*  g_last[4] = {};                                      // each player's current flight add-on
+static float  g_ceiling[4] = {};                                   // its first take-off target
+static inline int Slot(void* ch) { const int8_t p = At<int8_t>(ch, 0x3E3); return p >= 0 && p < 4 ? p : 0; }
 
 static void Init()
 {
@@ -74,7 +77,8 @@ static void* Pre(void* ch, const Config& c)
     g_playAnim(ch, 0x5D);
     At<int32_t>(jp, JP_STATE) = 1;
     float t = At<float>(ch, 0xAC) + At<float>(jp, JP_HEIGHT);
-    if (c.jp_keep_ceiling && !c.jp_unlimited && jp == g_last) t = std::fmin(t, g_ceiling);
+    const int k = Slot(ch);
+    if (c.jp_keep_ceiling && !c.jp_unlimited && jp == g_last[k]) t = std::fmin(t, g_ceiling[k]);
     At<float>(jp, JP_TARGET) = t;
     g_sound(ch, 0);
     Log(">>> jetpack: resumed in the air (%.1f s of fuel left)\n", At<float>(jp, JP_FUEL));
@@ -107,8 +111,9 @@ static void Post(void* ch, const Config& c, void* before)
     At<float>(jp, JP_HEIGHT) = c.jp_height;
     At<float>(jp, JP_MAX) = c.jp_time;
     At<float>(jp, JP_FUEL) = c.jp_time;
-    g_last = jp;
-    g_ceiling = At<float>(jp, JP_TARGET);
+    const int k = Slot(ch);
+    g_last[k] = jp;
+    g_ceiling[k] = At<float>(jp, JP_TARGET);
     Unlimited(ch, c);
 }
 

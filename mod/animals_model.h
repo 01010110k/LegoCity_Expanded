@@ -41,7 +41,7 @@
 
 namespace anm {
 
-enum : int { kMaxHerds = 64, kMaxAnimals = 16 };
+enum : int { kMaxHerds = 96, kMaxAnimals = 16 };   // [summit1 beauty1 2026-11-30] herds was 64 (61 used before Frostcap)
 
 // ---- what a herd does -----------------------------------------------------------------------------
 enum Beh : int { bGraze = 0, bGrazeShy, bDash, bPeck, bScuttle, bHopShore, bIdlePaddock, bSwimLake, bPerchFlyoff,
