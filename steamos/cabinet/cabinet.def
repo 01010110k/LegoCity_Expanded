@@ -1,0 +1,5 @@
+LIBRARY cabinet.dll
+EXPORTS
+  CreateDecompressor=CreateDecompressor_ @40
+  Decompress=Decompress_ @43
+  CloseDecompressor=CloseDecompressor_ @45
